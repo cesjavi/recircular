@@ -1,844 +1,2429 @@
-/**
- * Tipos TypeScript del esquema MVP de Supabase/PostgreSQL (sincronizados con
- * `supabase/migrations/20261228190000..190300`).
- *
- * Tras aplicar migraciones contra un proyecto Supabase enlazado o local,
- * regenerar con: `npm run db:types`.
- */
-
+// Generated from Supabase project recircular-dev (yraulrramhcvlujezstv)
 export type Json =
   | string
   | number
   | boolean
   | null
   | { [key: string]: Json | undefined }
-  | Json[];
+  | Json[]
 
-export type ProfileStatus = "active" | "suspended" | "deleted";
-export type PlatformRoleType = "moderator" | "admin";
-export type OrganizationType =
-  | "cooperative"
-  | "business"
-  | "condo"
-  | "compost_operator"
-  | "community";
-export type VerificationStatus = "pending" | "verified" | "rejected" | "suspended";
-export type OrganizationMemberRole =
-  | "owner"
-  | "dispatcher"
-  | "collector"
-  | "operator"
-  | "member";
-export type MemberStatus = "active" | "inactive" | "revoked";
-export type InvitationStatus = "pending" | "accepted" | "revoked" | "expired";
-export type MaterialStream = "organic" | "dry" | "reuse";
-export type MaterialRiskLevel = "low" | "medium" | "prohibited";
-export type ListingSourceType =
-  | "source_separated"
-  | "commercial"
-  | "household"
-  | "street_report";
-export type ListingStatus =
-  | "draft"
-  | "published"
-  | "reserved"
-  | "closed"
-  | "cancelled"
-  | "expired"
-  | "hidden";
-export type PhotoModerationStatus =
-  | "pending_sanitization"
-  | "ready"
-  | "rejected"
-  | "hidden";
-export type PickupRequestStatus =
-  | "pending"
-  | "accepted"
-  | "rejected"
-  | "expired"
-  | "cancelled"
-  | "fulfilled";
-export type PickupStatus =
-  | "scheduled"
-  | "assigned"
-  | "collected"
-  | "delivered"
-  | "cancelled"
-  | "exception";
-export type MeasurementMethodType =
-  | "estimated"
-  | "scale_measured"
-  | "container_volume";
-export type ReceptionStatus = "accepted" | "partial" | "rejected";
-export type OutboxStatus = "pending" | "processing" | "sent" | "failed" | "dead";
-export type AbuseReportCategory =
-  | "inappropriate"
-  | "invalid_location"
-  | "already_collected"
-  | "contaminated"
-  | "hazardous"
-  | "privacy_exposure"
-  | "spam";
-export type AbuseReportStatus = "open" | "reviewing" | "resolved" | "dismissed";
-
-export interface Database {
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.2"
+  }
   public: {
     Tables: {
-      profiles: {
-        Row: {
-          id: string;
-          display_name: string;
-          status: ProfileStatus;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id: string;
-          display_name: string;
-          status?: ProfileStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          display_name?: string;
-          status?: ProfileStatus;
-          updated_at?: string;
-        };
-      };
-      profile_preferences: {
-        Row: {
-          user_id: string;
-          email_notifications_opt_in: boolean;
-          preferred_timezone: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          user_id: string;
-          email_notifications_opt_in?: boolean;
-          preferred_timezone?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          email_notifications_opt_in?: boolean;
-          preferred_timezone?: string;
-          updated_at?: string;
-        };
-      };
-      platform_roles: {
-        Row: {
-          user_id: string;
-          role: PlatformRoleType;
-          granted_by: string | null;
-          created_at: string;
-        };
-        Insert: {
-          user_id: string;
-          role: PlatformRoleType;
-          granted_by?: string | null;
-          created_at?: string;
-        };
-        Update: never;
-      };
-      organizations: {
-        Row: {
-          id: string;
-          name: string;
-          type: OrganizationType;
-          verification_status: VerificationStatus;
-          verified_at: string | null;
-          verified_by: string | null;
-          contact_public: Json;
-          created_by: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          name: string;
-          type: OrganizationType;
-          verification_status?: VerificationStatus;
-          verified_at?: string | null;
-          verified_by?: string | null;
-          contact_public?: Json;
-          created_by: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          name?: string;
-          type?: OrganizationType;
-          verification_status?: VerificationStatus;
-          verified_at?: string | null;
-          verified_by?: string | null;
-          contact_public?: Json;
-          updated_at?: string;
-        };
-      };
-      organization_members: {
-        Row: {
-          organization_id: string;
-          user_id: string;
-          role: OrganizationMemberRole;
-          status: MemberStatus;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          organization_id: string;
-          user_id: string;
-          role: OrganizationMemberRole;
-          status?: MemberStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          role?: OrganizationMemberRole;
-          status?: MemberStatus;
-          updated_at?: string;
-        };
-      };
-      organization_invitations: {
-        Row: {
-          id: string;
-          organization_id: string;
-          email: string;
-          role: OrganizationMemberRole;
-          token_hash: string;
-          status: InvitationStatus;
-          invited_by: string;
-          accepted_by: string | null;
-          accepted_at: string | null;
-          expires_at: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          organization_id: string;
-          email: string;
-          role: OrganizationMemberRole;
-          token_hash: string;
-          status?: InvitationStatus;
-          invited_by: string;
-          accepted_by?: string | null;
-          accepted_at?: string | null;
-          expires_at: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          status?: InvitationStatus;
-          accepted_by?: string | null;
-          accepted_at?: string | null;
-          updated_at?: string;
-        };
-      };
-      organization_areas: {
-        Row: {
-          id: string;
-          organization_id: string;
-          label: string;
-          coverage: unknown;
-          active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          organization_id: string;
-          label: string;
-          coverage: unknown;
-          active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          label?: string;
-          coverage?: unknown;
-          active?: boolean;
-          updated_at?: string;
-        };
-      };
-      materials: {
-        Row: {
-          id: string;
-          code: string;
-          stream: MaterialStream;
-          label: string;
-          description: string | null;
-          risk_level: MaterialRiskLevel;
-          enabled: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          code: string;
-          stream: MaterialStream;
-          label: string;
-          description?: string | null;
-          risk_level?: MaterialRiskLevel;
-          enabled?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          label?: string;
-          description?: string | null;
-          risk_level?: MaterialRiskLevel;
-          enabled?: boolean;
-          updated_at?: string;
-        };
-      };
-      listings: {
-        Row: {
-          id: string;
-          author_id: string;
-          org_id: string | null;
-          material_id: string;
-          title: string;
-          description: string | null;
-          estimated_kg: number | null;
-          units: number | null;
-          source_type: ListingSourceType;
-          status: ListingStatus;
-          public_location: unknown;
-          available_from: string;
-          available_to: string;
-          expires_at: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          author_id: string;
-          org_id?: string | null;
-          material_id: string;
-          title: string;
-          description?: string | null;
-          estimated_kg?: number | null;
-          units?: number | null;
-          source_type?: ListingSourceType;
-          status?: ListingStatus;
-          public_location: unknown;
-          available_from: string;
-          available_to: string;
-          expires_at: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          title?: string;
-          description?: string | null;
-          estimated_kg?: number | null;
-          units?: number | null;
-          status?: ListingStatus;
-          public_location?: unknown;
-          available_from?: string;
-          available_to?: string;
-          expires_at?: string;
-          updated_at?: string;
-        };
-      };
-      listing_private_locations: {
-        Row: {
-          listing_id: string;
-          precise_location: unknown;
-          address: string;
-          pickup_notes: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          listing_id: string;
-          precise_location: unknown;
-          address: string;
-          pickup_notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          precise_location?: unknown;
-          address?: string;
-          pickup_notes?: string | null;
-          updated_at?: string;
-        };
-      };
-      listing_photos: {
-        Row: {
-          id: string;
-          listing_id: string;
-          uploaded_by: string;
-          object_key: string;
-          raw_object_key: string | null;
-          mime: string;
-          bytes: number;
-          width: number | null;
-          height: number | null;
-          moderation_status: PhotoModerationStatus;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          listing_id: string;
-          uploaded_by: string;
-          object_key: string;
-          raw_object_key?: string | null;
-          mime: string;
-          bytes: number;
-          width?: number | null;
-          height?: number | null;
-          moderation_status?: PhotoModerationStatus;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          width?: number | null;
-          height?: number | null;
-          raw_object_key?: string | null;
-          moderation_status?: PhotoModerationStatus;
-          updated_at?: string;
-        };
-      };
-      compost_sites: {
-        Row: {
-          id: string;
-          org_id: string;
-          name: string;
-          verification_status: VerificationStatus;
-          verified_at: string | null;
-          verified_by: string | null;
-          public_location: unknown;
-          active: boolean;
-          restrictions: string | null;
-          operating_hours: Json;
-          timezone: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          org_id: string;
-          name: string;
-          verification_status?: VerificationStatus;
-          verified_at?: string | null;
-          verified_by?: string | null;
-          public_location: unknown;
-          active?: boolean;
-          restrictions?: string | null;
-          operating_hours?: Json;
-          timezone?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          name?: string;
-          verification_status?: VerificationStatus;
-          verified_at?: string | null;
-          verified_by?: string | null;
-          public_location?: unknown;
-          active?: boolean;
-          restrictions?: string | null;
-          operating_hours?: Json;
-          timezone?: string;
-          updated_at?: string;
-        };
-      };
-      compost_site_private_locations: {
-        Row: {
-          site_id: string;
-          exact_location: unknown;
-          address: string;
-          access_instructions: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          site_id: string;
-          exact_location: unknown;
-          address: string;
-          access_instructions?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          exact_location?: unknown;
-          address?: string;
-          access_instructions?: string | null;
-          updated_at?: string;
-        };
-      };
-      site_material_rules: {
-        Row: {
-          id: string;
-          site_id: string;
-          material_id: string;
-          accepted: boolean;
-          max_kg_per_delivery: number | null;
-          instructions: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          site_id: string;
-          material_id: string;
-          accepted?: boolean;
-          max_kg_per_delivery?: number | null;
-          instructions?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          accepted?: boolean;
-          max_kg_per_delivery?: number | null;
-          instructions?: string | null;
-          updated_at?: string;
-        };
-      };
-      site_capacity_slots: {
-        Row: {
-          id: string;
-          site_id: string;
-          start_at: string;
-          end_at: string;
-          max_kg: number;
-          reserved_kg: number;
-          accepted_kg: number;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          site_id: string;
-          start_at: string;
-          end_at: string;
-          max_kg: number;
-          reserved_kg?: number;
-          accepted_kg?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          start_at?: string;
-          end_at?: string;
-          max_kg?: number;
-          updated_at?: string;
-        };
-      };
-      pickup_requests: {
-        Row: {
-          id: string;
-          listing_id: string;
-          requesting_org_id: string;
-          requested_by: string;
-          site_id: string | null;
-          slot_id: string | null;
-          requested_kg: number | null;
-          reserved_kg: number | null;
-          status: PickupRequestStatus;
-          rejection_reason: string | null;
-          expires_at: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          listing_id: string;
-          requesting_org_id: string;
-          requested_by: string;
-          site_id?: string | null;
-          slot_id?: string | null;
-          requested_kg?: number | null;
-          reserved_kg?: number | null;
-          status?: PickupRequestStatus;
-          rejection_reason?: string | null;
-          expires_at: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          status?: PickupRequestStatus;
-          rejection_reason?: string | null;
-          reserved_kg?: number | null;
-          updated_at?: string;
-        };
-      };
-      pickups: {
-        Row: {
-          id: string;
-          request_id: string;
-          listing_id: string;
-          assigned_org_id: string;
-          assigned_user_id: string | null;
-          site_id: string | null;
-          slot_id: string | null;
-          reserved_kg: number | null;
-          scheduled_from: string;
-          scheduled_to: string;
-          status: PickupStatus;
-          collected_kg: number | null;
-          measurement_method: MeasurementMethodType | null;
-          collected_at: string | null;
-          exception_reason: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          request_id: string;
-          listing_id: string;
-          assigned_org_id: string;
-          assigned_user_id?: string | null;
-          site_id?: string | null;
-          slot_id?: string | null;
-          reserved_kg?: number | null;
-          scheduled_from: string;
-          scheduled_to: string;
-          status?: PickupStatus;
-          collected_kg?: number | null;
-          measurement_method?: MeasurementMethodType | null;
-          collected_at?: string | null;
-          exception_reason?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          assigned_user_id?: string | null;
-          status?: PickupStatus;
-          collected_kg?: number | null;
-          measurement_method?: MeasurementMethodType | null;
-          collected_at?: string | null;
-          exception_reason?: string | null;
-          updated_at?: string;
-        };
-      };
-      receptions: {
-        Row: {
-          id: string;
-          pickup_id: string;
-          site_id: string;
-          received_kg: number;
-          accepted_kg: number;
-          rejected_kg: number;
-          status: ReceptionStatus;
-          reason: string | null;
-          measured_at: string;
-          operator_id: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          pickup_id: string;
-          site_id: string;
-          received_kg: number;
-          accepted_kg: number;
-          rejected_kg: number;
-          status: ReceptionStatus;
-          reason?: string | null;
-          measured_at?: string;
-          operator_id: string;
-          created_at?: string;
-        };
-        Update: never;
-      };
-      idempotency_records: {
-        Row: {
-          id: string;
-          actor_id: string;
-          operation: string;
-          key: string;
-          payload_hash: string;
-          result_ref: string | null;
-          response_code: number;
-          response_body: Json | null;
-          expires_at: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          actor_id: string;
-          operation: string;
-          key: string;
-          payload_hash: string;
-          result_ref?: string | null;
-          response_code: number;
-          response_body?: Json | null;
-          expires_at: string;
-          created_at?: string;
-        };
-        Update: never;
-      };
-      events: {
-        Row: {
-          id: string;
-          entity_type: string;
-          entity_id: string;
-          actor_id: string | null;
-          event_type: string;
-          old_status: string | null;
-          new_status: string | null;
-          idempotency_key: string | null;
-          metadata: Json;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          entity_type: string;
-          entity_id: string;
-          actor_id?: string | null;
-          event_type: string;
-          old_status?: string | null;
-          new_status?: string | null;
-          idempotency_key?: string | null;
-          metadata?: Json;
-          created_at?: string;
-        };
-        Update: never;
-      };
-      notifications: {
-        Row: {
-          id: string;
-          user_id: string;
-          type: string;
-          entity_type: string | null;
-          entity_id: string | null;
-          title: string;
-          body: string | null;
-          read_at: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id: string;
-          type: string;
-          entity_type?: string | null;
-          entity_id?: string | null;
-          title: string;
-          body?: string | null;
-          read_at?: string | null;
-          created_at?: string;
-        };
-        Update: {
-          read_at?: string | null;
-        };
-      };
-      outbox: {
-        Row: {
-          id: string;
-          topic: string;
-          payload: Json;
-          dedupe_key: string;
-          status: OutboxStatus;
-          attempts: number;
-          next_attempt_at: string;
-          locked_until: string | null;
-          last_error: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          topic: string;
-          payload?: Json;
-          dedupe_key: string;
-          status?: OutboxStatus;
-          attempts?: number;
-          next_attempt_at?: string;
-          locked_until?: string | null;
-          last_error?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          status?: OutboxStatus;
-          attempts?: number;
-          next_attempt_at?: string;
-          locked_until?: string | null;
-          last_error?: string | null;
-          updated_at?: string;
-        };
-      };
       abuse_reports: {
         Row: {
-          id: string;
-          reporter_id: string;
-          listing_id: string;
-          category: AbuseReportCategory;
-          details: string | null;
-          status: AbuseReportStatus;
-          reviewed_by: string | null;
-          resolution_notes: string | null;
-          resolved_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          category: Database["public"]["Enums"]["abuse_report_category"]
+          created_at: string
+          details: string | null
+          id: string
+          listing_id: string
+          reporter_id: string
+          resolution_notes: string | null
+          resolved_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["abuse_report_status"]
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          reporter_id: string;
-          listing_id: string;
-          category: AbuseReportCategory;
-          details?: string | null;
-          status?: AbuseReportStatus;
-          reviewed_by?: string | null;
-          resolution_notes?: string | null;
-          resolved_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
+          category: Database["public"]["Enums"]["abuse_report_category"]
+          created_at?: string
+          details?: string | null
+          id?: string
+          listing_id: string
+          reporter_id: string
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["abuse_report_status"]
+          updated_at?: string
+        }
         Update: {
-          status?: AbuseReportStatus;
-          reviewed_by?: string | null;
-          resolution_notes?: string | null;
-          resolved_at?: string | null;
-          updated_at?: string;
-        };
-      };
+          category?: Database["public"]["Enums"]["abuse_report_category"]
+          created_at?: string
+          details?: string | null
+          id?: string
+          listing_id?: string
+          reporter_id?: string
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["abuse_report_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "abuse_reports_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compost_site_private_locations: {
+        Row: {
+          access_instructions: string | null
+          address: string
+          created_at: string
+          exact_location: unknown
+          site_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_instructions?: string | null
+          address: string
+          created_at?: string
+          exact_location: unknown
+          site_id: string
+          updated_at?: string
+        }
+        Update: {
+          access_instructions?: string | null
+          address?: string
+          created_at?: string
+          exact_location?: unknown
+          site_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compost_site_private_locations_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: true
+            referencedRelation: "compost_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compost_sites: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          operating_hours: NonNullable<Json>
+          org_id: string
+          public_location: unknown
+          restrictions: string | null
+          timezone: string
+          updated_at: string
+          verification_status: Database["public"]["Enums"]["verification_status"]
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          operating_hours?: NonNullable<Json>
+          org_id: string
+          public_location: unknown
+          restrictions?: string | null
+          timezone?: string
+          updated_at?: string
+          verification_status?: Database["public"]["Enums"]["verification_status"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          operating_hours?: NonNullable<Json>
+          org_id?: string
+          public_location?: unknown
+          restrictions?: string | null
+          timezone?: string
+          updated_at?: string
+          verification_status?: Database["public"]["Enums"]["verification_status"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compost_sites_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          entity_id: string
+          entity_type: string
+          event_type: string
+          id: string
+          idempotency_key: string | null
+          metadata: NonNullable<Json>
+          new_status: string | null
+          old_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          event_type: string
+          id?: string
+          idempotency_key?: string | null
+          metadata?: NonNullable<Json>
+          new_status?: string | null
+          old_status?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          event_type?: string
+          id?: string
+          idempotency_key?: string | null
+          metadata?: NonNullable<Json>
+          new_status?: string | null
+          old_status?: string | null
+        }
+        Relationships: []
+      }
+      idempotency_records: {
+        Row: {
+          actor_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          key: string
+          operation: string
+          payload_hash: string
+          response_body: Json | null
+          response_code: number
+          result_ref: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          key: string
+          operation: string
+          payload_hash: string
+          response_body?: Json | null
+          response_code: number
+          result_ref?: string | null
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          key?: string
+          operation?: string
+          payload_hash?: string
+          response_body?: Json | null
+          response_code?: number
+          result_ref?: string | null
+        }
+        Relationships: []
+      }
+      listing_photos: {
+        Row: {
+          bytes: number
+          created_at: string
+          height: number | null
+          id: string
+          listing_id: string
+          mime: string
+          moderation_status: Database["public"]["Enums"]["photo_moderation_status"]
+          object_key: string
+          raw_object_key: string | null
+          updated_at: string
+          uploaded_by: string
+          width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          bytes: number
+          created_at?: string
+          height?: number | null
+          id?: string
+          listing_id: string
+          mime: string
+          moderation_status?: Database["public"]["Enums"]["photo_moderation_status"]
+          object_key: string
+          raw_object_key?: string | null
+          updated_at?: string
+          uploaded_by: string
+          width?: number | null
+        }
+        Update: {
+          bytes?: number
+          created_at?: string
+          height?: number | null
+          id?: string
+          listing_id?: string
+          mime?: string
+          moderation_status?: Database["public"]["Enums"]["photo_moderation_status"]
+          object_key?: string
+          raw_object_key?: string | null
+          updated_at?: string
+          uploaded_by?: string
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listing_photos_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      listing_private_locations: {
+        Row: {
+          address: string
+          created_at: string
+          listing_id: string
+          pickup_notes: string | null
+          precise_location: unknown
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          created_at?: string
+          listing_id: string
+          pickup_notes?: string | null
+          precise_location: unknown
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          listing_id?: string
+          pickup_notes?: string | null
+          precise_location?: unknown
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listing_private_locations_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: true
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      listings: {
+        Row: {
+          author_id: string
+          available_from: string
+          available_to: string
+          created_at: string
+          description: string | null
+          estimated_kg: number | null
+          expires_at: string
+          id: string
+          material_id: string
+          org_id: string | null
+          public_location: unknown
+          source_type: Database["public"]["Enums"]["listing_source_type"]
+          status: Database["public"]["Enums"]["listing_status"]
+          title: string
+          units: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          available_from: string
+          available_to: string
+          created_at?: string
+          description?: string | null
+          estimated_kg?: number | null
+          expires_at: string
+          id?: string
+          material_id: string
+          org_id?: string | null
+          public_location: unknown
+          source_type?: Database["public"]["Enums"]["listing_source_type"]
+          status?: Database["public"]["Enums"]["listing_status"]
+          title: string
+          units?: number | null
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          available_from?: string
+          available_to?: string
+          created_at?: string
+          description?: string | null
+          estimated_kg?: number | null
+          expires_at?: string
+          id?: string
+          material_id?: string
+          org_id?: string | null
+          public_location?: unknown
+          source_type?: Database["public"]["Enums"]["listing_source_type"]
+          status?: Database["public"]["Enums"]["listing_status"]
+          title?: string
+          units?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listings_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listings_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      materials: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          enabled: boolean
+          id: string
+          label: string
+          risk_level: Database["public"]["Enums"]["material_risk_level"]
+          stream: Database["public"]["Enums"]["material_stream"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          enabled?: boolean
+          id?: string
+          label: string
+          risk_level?: Database["public"]["Enums"]["material_risk_level"]
+          stream: Database["public"]["Enums"]["material_stream"]
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          enabled?: boolean
+          id?: string
+          label?: string
+          risk_level?: Database["public"]["Enums"]["material_risk_level"]
+          stream?: Database["public"]["Enums"]["material_stream"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          entity_id: string | null
+          entity_type: string | null
+          id: string
+          read_at: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          read_at?: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          read_at?: string | null
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      organization_areas: {
+        Row: {
+          active: boolean
+          coverage: unknown
+          created_at: string
+          id: string
+          label: string
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          coverage: unknown
+          created_at?: string
+          id?: string
+          label: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          coverage?: unknown
+          created_at?: string
+          id?: string
+          label?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_areas_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string
+          organization_id: string
+          role: Database["public"]["Enums"]["organization_member_role"]
+          status: Database["public"]["Enums"]["invitation_status"]
+          token_hash: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          invited_by: string
+          organization_id: string
+          role: Database["public"]["Enums"]["organization_member_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          organization_id?: string
+          role?: Database["public"]["Enums"]["organization_member_role"]
+          status?: Database["public"]["Enums"]["invitation_status"]
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_invitations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_members: {
+        Row: {
+          created_at: string
+          organization_id: string
+          role: Database["public"]["Enums"]["organization_member_role"]
+          status: Database["public"]["Enums"]["member_status"]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          organization_id: string
+          role: Database["public"]["Enums"]["organization_member_role"]
+          status?: Database["public"]["Enums"]["member_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          organization_id?: string
+          role?: Database["public"]["Enums"]["organization_member_role"]
+          status?: Database["public"]["Enums"]["member_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_members_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          contact_public: NonNullable<Json>
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          type: Database["public"]["Enums"]["organization_type"]
+          updated_at: string
+          verification_status: Database["public"]["Enums"]["verification_status"]
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          contact_public?: NonNullable<Json>
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          type: Database["public"]["Enums"]["organization_type"]
+          updated_at?: string
+          verification_status?: Database["public"]["Enums"]["verification_status"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          contact_public?: NonNullable<Json>
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          type?: Database["public"]["Enums"]["organization_type"]
+          updated_at?: string
+          verification_status?: Database["public"]["Enums"]["verification_status"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: []
+      }
+      outbox: {
+        Row: {
+          attempts: number
+          created_at: string
+          dedupe_key: string
+          id: string
+          last_error: string | null
+          locked_until: string | null
+          next_attempt_at: string
+          payload: NonNullable<Json>
+          status: Database["public"]["Enums"]["outbox_status"]
+          topic: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          last_error?: string | null
+          locked_until?: string | null
+          next_attempt_at?: string
+          payload?: NonNullable<Json>
+          status?: Database["public"]["Enums"]["outbox_status"]
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          last_error?: string | null
+          locked_until?: string | null
+          next_attempt_at?: string
+          payload?: NonNullable<Json>
+          status?: Database["public"]["Enums"]["outbox_status"]
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pickup_requests: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          listing_id: string
+          rejection_reason: string | null
+          requested_by: string
+          requested_kg: number | null
+          requesting_org_id: string
+          reserved_kg: number | null
+          site_id: string | null
+          slot_id: string | null
+          status: Database["public"]["Enums"]["pickup_request_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          listing_id: string
+          rejection_reason?: string | null
+          requested_by: string
+          requested_kg?: number | null
+          requesting_org_id: string
+          reserved_kg?: number | null
+          site_id?: string | null
+          slot_id?: string | null
+          status?: Database["public"]["Enums"]["pickup_request_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          listing_id?: string
+          rejection_reason?: string | null
+          requested_by?: string
+          requested_kg?: number | null
+          requesting_org_id?: string
+          reserved_kg?: number | null
+          site_id?: string | null
+          slot_id?: string | null
+          status?: Database["public"]["Enums"]["pickup_request_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickup_requests_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_requests_requesting_org_id_fkey"
+            columns: ["requesting_org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_requests_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "compost_sites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickup_requests_slot_id_fkey"
+            columns: ["slot_id"]
+            isOneToOne: false
+            referencedRelation: "site_capacity_slots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pickups: {
+        Row: {
+          assigned_org_id: string
+          assigned_user_id: string | null
+          collected_at: string | null
+          collected_kg: number | null
+          created_at: string
+          exception_reason: string | null
+          id: string
+          listing_id: string
+          measurement_method:
+            | Database["public"]["Enums"]["measurement_method_type"]
+            | null
+          request_id: string
+          reserved_kg: number | null
+          scheduled_from: string
+          scheduled_to: string
+          site_id: string | null
+          slot_id: string | null
+          status: Database["public"]["Enums"]["pickup_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_org_id: string
+          assigned_user_id?: string | null
+          collected_at?: string | null
+          collected_kg?: number | null
+          created_at?: string
+          exception_reason?: string | null
+          id?: string
+          listing_id: string
+          measurement_method?:
+            | Database["public"]["Enums"]["measurement_method_type"]
+            | null
+          request_id: string
+          reserved_kg?: number | null
+          scheduled_from: string
+          scheduled_to: string
+          site_id?: string | null
+          slot_id?: string | null
+          status?: Database["public"]["Enums"]["pickup_status"]
+          updated_at?: string
+        }
+        Update: {
+          assigned_org_id?: string
+          assigned_user_id?: string | null
+          collected_at?: string | null
+          collected_kg?: number | null
+          created_at?: string
+          exception_reason?: string | null
+          id?: string
+          listing_id?: string
+          measurement_method?:
+            | Database["public"]["Enums"]["measurement_method_type"]
+            | null
+          request_id?: string
+          reserved_kg?: number | null
+          scheduled_from?: string
+          scheduled_to?: string
+          site_id?: string | null
+          slot_id?: string | null
+          status?: Database["public"]["Enums"]["pickup_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pickups_assigned_org_id_fkey"
+            columns: ["assigned_org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickups_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickups_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: true
+            referencedRelation: "pickup_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickups_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "compost_sites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pickups_slot_id_fkey"
+            columns: ["slot_id"]
+            isOneToOne: false
+            referencedRelation: "site_capacity_slots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_roles: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          role: Database["public"]["Enums"]["platform_role_type"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          role: Database["public"]["Enums"]["platform_role_type"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          role?: Database["public"]["Enums"]["platform_role_type"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profile_preferences: {
+        Row: {
+          created_at: string
+          email_notifications_opt_in: boolean
+          preferred_timezone: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email_notifications_opt_in?: boolean
+          preferred_timezone?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email_notifications_opt_in?: boolean
+          preferred_timezone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          status: Database["public"]["Enums"]["profile_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name: string
+          id: string
+          status?: Database["public"]["Enums"]["profile_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          status?: Database["public"]["Enums"]["profile_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       rate_limit_buckets: {
         Row: {
-          key: string;
-          window_started_at: string;
-          hit_count: number;
-          updated_at: string;
-        };
+          hit_count: number
+          key: string
+          updated_at: string
+          window_started_at: string
+        }
+        ComputedFields: never
         Insert: {
-          key: string;
-          window_started_at: string;
-          hit_count: number;
-          updated_at?: string;
-        };
+          hit_count: number
+          key: string
+          updated_at?: string
+          window_started_at: string
+        }
         Update: {
-          window_started_at?: string;
-          hit_count?: number;
-          updated_at?: string;
-        };
-      };
-    };
-    Views: Record<string, never>;
-    Functions: Record<string, never>;
+          hit_count?: number
+          key?: string
+          updated_at?: string
+          window_started_at?: string
+        }
+        Relationships: []
+      }
+      receptions: {
+        Row: {
+          accepted_kg: number
+          created_at: string
+          id: string
+          measured_at: string
+          operator_id: string
+          pickup_id: string
+          reason: string | null
+          received_kg: number
+          rejected_kg: number
+          site_id: string
+          status: Database["public"]["Enums"]["reception_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_kg: number
+          created_at?: string
+          id?: string
+          measured_at?: string
+          operator_id: string
+          pickup_id: string
+          reason?: string | null
+          received_kg: number
+          rejected_kg: number
+          site_id: string
+          status: Database["public"]["Enums"]["reception_status"]
+        }
+        Update: {
+          accepted_kg?: number
+          created_at?: string
+          id?: string
+          measured_at?: string
+          operator_id?: string
+          pickup_id?: string
+          reason?: string | null
+          received_kg?: number
+          rejected_kg?: number
+          site_id?: string
+          status?: Database["public"]["Enums"]["reception_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receptions_pickup_id_fkey"
+            columns: ["pickup_id"]
+            isOneToOne: true
+            referencedRelation: "pickups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "receptions_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "compost_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_capacity_slots: {
+        Row: {
+          accepted_kg: number
+          created_at: string
+          end_at: string
+          id: string
+          max_kg: number
+          reserved_kg: number
+          site_id: string
+          start_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_kg?: number
+          created_at?: string
+          end_at: string
+          id?: string
+          max_kg: number
+          reserved_kg?: number
+          site_id: string
+          start_at: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_kg?: number
+          created_at?: string
+          end_at?: string
+          id?: string
+          max_kg?: number
+          reserved_kg?: number
+          site_id?: string
+          start_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_capacity_slots_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "compost_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_material_rules: {
+        Row: {
+          accepted: boolean
+          created_at: string
+          id: string
+          instructions: string | null
+          material_id: string
+          max_kg_per_delivery: number | null
+          site_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted?: boolean
+          created_at?: string
+          id?: string
+          instructions?: string | null
+          material_id: string
+          max_kg_per_delivery?: number | null
+          site_id: string
+          updated_at?: string
+        }
+        Update: {
+          accepted?: boolean
+          created_at?: string
+          id?: string
+          instructions?: string | null
+          material_id?: string
+          max_kg_per_delivery?: number | null
+          site_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_material_rules_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_material_rules_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "compost_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      spatial_ref_sys: {
+        Row: {
+          auth_name: string | null
+          auth_srid: number | null
+          proj4text: string | null
+          srid: number
+          srtext: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auth_name?: string | null
+          auth_srid?: number | null
+          proj4text?: string | null
+          srid: number
+          srtext?: string | null
+        }
+        Update: {
+          auth_name?: string | null
+          auth_srid?: number | null
+          proj4text?: string | null
+          srid?: number
+          srtext?: string | null
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      geography_columns: {
+        Row: {
+          coord_dimension: number | null
+          f_geography_column: unknown
+          f_table_catalog: unknown
+          f_table_name: unknown
+          f_table_schema: unknown
+          srid: number | null
+          type: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      geometry_columns: {
+        Row: {
+          coord_dimension: number | null
+          f_geometry_column: unknown
+          f_table_catalog: string | null
+          f_table_name: unknown
+          f_table_schema: unknown
+          srid: number | null
+          type: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          coord_dimension?: number | null
+          f_geometry_column?: unknown
+          f_table_catalog?: string | null
+          f_table_name?: unknown
+          f_table_schema?: unknown
+          srid?: number | null
+          type?: string | null
+        }
+        Update: {
+          coord_dimension?: number | null
+          f_geometry_column?: unknown
+          f_table_catalog?: string | null
+          f_table_name?: unknown
+          f_table_schema?: unknown
+          srid?: number | null
+          type?: string | null
+        }
+        Relationships: []
+      }
+    }
+    Functions: {
+      _postgis_deprecate: {
+        Args: { newname: string; oldname: string; version: string }
+        Returns: undefined
+      }
+      _postgis_index_extent: {
+        Args: { col: string; tbl: unknown }
+        Returns: unknown
+      }
+      _postgis_pgsql_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      _postgis_scripts_pgsql_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      _postgis_selectivity: {
+        Args: { att_name: string; geom: unknown; mode?: string; tbl: unknown }
+        Returns: number
+      }
+      _postgis_stats: {
+        Args: { ""?: string; att_name: string; tbl: unknown }
+        Returns: string
+      }
+      _st_3dintersects: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_contains: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_containsproperly: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_coveredby:
+        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      _st_covers:
+        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      _st_crosses: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_dwithin: {
+        Args: {
+          geog1: unknown
+          geog2: unknown
+          tolerance: number
+          use_spheroid?: boolean
+        }
+        Returns: boolean
+      }
+      _st_equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      _st_intersects: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_linecrossingdirection: {
+        Args: { line1: unknown; line2: unknown }
+        Returns: number
+      }
+      _st_longestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      _st_maxdistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      _st_orderingequals: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_overlaps: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_sortablehash: { Args: { geom: unknown }; Returns: number }
+      _st_touches: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      _st_voronoi: {
+        Args: {
+          clip?: unknown
+          g1: unknown
+          return_polygons?: boolean
+          tolerance?: number
+        }
+        Returns: unknown
+      }
+      _st_within: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      addauth: { Args: { "": string }; Returns: boolean }
+      addgeometrycolumn:
+        | {
+            Args: {
+              catalog_name: string
+              column_name: string
+              new_dim: number
+              new_srid_in: number
+              new_type: string
+              schema_name: string
+              table_name: string
+              use_typmod?: boolean
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              column_name: string
+              new_dim: number
+              new_srid: number
+              new_type: string
+              schema_name: string
+              table_name: string
+              use_typmod?: boolean
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              column_name: string
+              new_dim: number
+              new_srid: number
+              new_type: string
+              table_name: string
+              use_typmod?: boolean
+            }
+            Returns: string
+          }
+      disablelongtransactions: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      dropgeometrycolumn:
+        | {
+            Args: {
+              catalog_name: string
+              column_name: string
+              schema_name: string
+              table_name: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              column_name: string
+              schema_name: string
+              table_name: string
+            }
+            Returns: string
+          }
+        | { Args: { column_name: string; table_name: string }; Returns: string }
+      dropgeometrytable:
+        | {
+            Args: {
+              catalog_name: string
+              schema_name: string
+              table_name: string
+            }
+            Returns: string
+          }
+        | { Args: { schema_name: string; table_name: string }; Returns: string }
+        | { Args: { table_name: string }; Returns: string }
+      enablelongtransactions: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      geometry: { Args: { "": string }; Returns: unknown }
+      geometry_above: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_below: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_cmp: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      geometry_contained_3d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_contains: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_contains_3d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_distance_box: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      geometry_distance_centroid: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      geometry_eq: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_ge: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_gt: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_le: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_left: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_lt: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overabove: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overbelow: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overlaps: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overlaps_3d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overleft: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_overright: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_right: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_same: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_same_3d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geometry_within: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      geomfromewkt: { Args: { "": string }; Returns: unknown }
+      gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown }
+      longtransactionsenabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      populate_geometry_columns:
+        | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
+        | { Args: { use_typmod?: boolean }; Returns: string }
+      postgis_constraint_dims: {
+        Args: { geomcolumn: string; geomschema: string; geomtable: string }
+        Returns: number
+      }
+      postgis_constraint_srid: {
+        Args: { geomcolumn: string; geomschema: string; geomtable: string }
+        Returns: number
+      }
+      postgis_constraint_type: {
+        Args: { geomcolumn: string; geomschema: string; geomtable: string }
+        Returns: string
+      }
+      postgis_extensions_upgrade: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_full_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_geos_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_build_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_revision: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_version: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_libjson_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_liblwgeom_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_libprotobuf_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_libxml_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_proj_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_build_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_installed: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_released: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_svn_version: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_type_name: {
+        Args: {
+          coord_dimension: number
+          geomname: string
+          use_new_name?: boolean
+        }
+        Returns: string
+      }
+      postgis_version: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_wagyu_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      st_3dclosestpoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_3ddistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      st_3dintersects: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_3dlongestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_3dmakebox: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_3dmaxdistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      st_3dshortestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_addpoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_angle:
+        | { Args: { line1: unknown; line2: unknown }; Returns: number }
+        | {
+            Args: { pt1: unknown; pt2: unknown; pt3: unknown; pt4?: unknown }
+            Returns: number
+          }
+      st_area:
+        | { Args: { geog: unknown; use_spheroid?: boolean }; Returns: number }
+        | { Args: { "": string }; Returns: number }
+      st_asencodedpolyline: {
+        Args: { geom: unknown; nprecision?: number }
+        Returns: string
+      }
+      st_asewkt: { Args: { "": string }; Returns: string }
+      st_asgeojson:
+        | {
+            Args: { geog: unknown; maxdecimaldigits?: number; options?: number }
+            Returns: string
+          }
+        | {
+            Args: { geom: unknown; maxdecimaldigits?: number; options?: number }
+            Returns: string
+          }
+        | {
+            Args: {
+              geom_column?: string
+              maxdecimaldigits?: number
+              pretty_bool?: boolean
+              r: Record<string, unknown>
+            }
+            Returns: string
+          }
+        | { Args: { "": string }; Returns: string }
+      st_asgml:
+        | {
+            Args: {
+              geog: unknown
+              id?: string
+              maxdecimaldigits?: number
+              nprefix?: string
+              options?: number
+            }
+            Returns: string
+          }
+        | {
+            Args: { geom: unknown; maxdecimaldigits?: number; options?: number }
+            Returns: string
+          }
+        | { Args: { "": string }; Returns: string }
+        | {
+            Args: {
+              geog: unknown
+              id?: string
+              maxdecimaldigits?: number
+              nprefix?: string
+              options?: number
+              version: number
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              geom: unknown
+              id?: string
+              maxdecimaldigits?: number
+              nprefix?: string
+              options?: number
+              version: number
+            }
+            Returns: string
+          }
+      st_askml:
+        | {
+            Args: { geog: unknown; maxdecimaldigits?: number; nprefix?: string }
+            Returns: string
+          }
+        | {
+            Args: { geom: unknown; maxdecimaldigits?: number; nprefix?: string }
+            Returns: string
+          }
+        | { Args: { "": string }; Returns: string }
+      st_aslatlontext: {
+        Args: { geom: unknown; tmpl?: string }
+        Returns: string
+      }
+      st_asmarc21: { Args: { format?: string; geom: unknown }; Returns: string }
+      st_asmvtgeom: {
+        Args: {
+          bounds: unknown
+          buffer?: number
+          clip_geom?: boolean
+          extent?: number
+          geom: unknown
+        }
+        Returns: unknown
+      }
+      st_assvg:
+        | {
+            Args: { geog: unknown; maxdecimaldigits?: number; rel?: number }
+            Returns: string
+          }
+        | {
+            Args: { geom: unknown; maxdecimaldigits?: number; rel?: number }
+            Returns: string
+          }
+        | { Args: { "": string }; Returns: string }
+      st_astext: { Args: { "": string }; Returns: string }
+      st_astwkb:
+        | {
+            Args: {
+              geom: unknown
+              prec?: number
+              prec_m?: number
+              prec_z?: number
+              with_boxes?: boolean
+              with_sizes?: boolean
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              geom: unknown[]
+              ids: number[]
+              prec?: number
+              prec_m?: number
+              prec_z?: number
+              with_boxes?: boolean
+              with_sizes?: boolean
+            }
+            Returns: string
+          }
+      st_asx3d: {
+        Args: { geom: unknown; maxdecimaldigits?: number; options?: number }
+        Returns: string
+      }
+      st_azimuth:
+        | { Args: { geog1: unknown; geog2: unknown }; Returns: number }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
+      st_boundingdiagonal: {
+        Args: { fits?: boolean; geom: unknown }
+        Returns: unknown
+      }
+      st_buffer:
+        | {
+            Args: { geom: unknown; options?: string; radius: number }
+            Returns: unknown
+          }
+        | {
+            Args: { geom: unknown; quadsegs: number; radius: number }
+            Returns: unknown
+          }
+      st_centroid: { Args: { "": string }; Returns: unknown }
+      st_clipbybox2d: {
+        Args: { box: unknown; geom: unknown }
+        Returns: unknown
+      }
+      st_closestpoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_collect: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
+      st_concavehull: {
+        Args: {
+          param_allow_holes?: boolean
+          param_geom: unknown
+          param_pctconvex: number
+        }
+        Returns: unknown
+      }
+      st_contains: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_containsproperly: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_coorddim: { Args: { geometry: unknown }; Returns: number }
+      st_coveredby:
+        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      st_covers:
+        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      st_crosses: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      st_curvetoline: {
+        Args: { flags?: number; geom: unknown; tol?: number; toltype?: number }
+        Returns: unknown
+      }
+      st_delaunaytriangles: {
+        Args: { flags?: number; g1: unknown; tolerance?: number }
+        Returns: unknown
+      }
+      st_difference: {
+        Args: { geom1: unknown; geom2: unknown; gridsize?: number }
+        Returns: unknown
+      }
+      st_disjoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_distance:
+        | {
+            Args: { geog1: unknown; geog2: unknown; use_spheroid?: boolean }
+            Returns: number
+          }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
+      st_distancesphere:
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
+        | {
+            Args: { geom1: unknown; geom2: unknown; radius: number }
+            Returns: number
+          }
+      st_distancespheroid: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      st_dwithin: {
+        Args: {
+          geog1: unknown
+          geog2: unknown
+          tolerance: number
+          use_spheroid?: boolean
+        }
+        Returns: boolean
+      }
+      st_equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      st_expand:
+        | { Args: { box: unknown; dx: number; dy: number }; Returns: unknown }
+        | {
+            Args: { box: unknown; dx: number; dy: number; dz?: number }
+            Returns: unknown
+          }
+        | {
+            Args: {
+              dm?: number
+              dx: number
+              dy: number
+              dz?: number
+              geom: unknown
+            }
+            Returns: unknown
+          }
+      st_force3d: { Args: { geom: unknown; zvalue?: number }; Returns: unknown }
+      st_force3dm: {
+        Args: { geom: unknown; mvalue?: number }
+        Returns: unknown
+      }
+      st_force3dz: {
+        Args: { geom: unknown; zvalue?: number }
+        Returns: unknown
+      }
+      st_force4d: {
+        Args: { geom: unknown; mvalue?: number; zvalue?: number }
+        Returns: unknown
+      }
+      st_generatepoints:
+        | { Args: { area: unknown; npoints: number }; Returns: unknown }
+        | {
+            Args: { area: unknown; npoints: number; seed: number }
+            Returns: unknown
+          }
+      st_geogfromtext: { Args: { "": string }; Returns: unknown }
+      st_geographyfromtext: { Args: { "": string }; Returns: unknown }
+      st_geohash:
+        | { Args: { geog: unknown; maxchars?: number }; Returns: string }
+        | { Args: { geom: unknown; maxchars?: number }; Returns: string }
+      st_geomcollfromtext: { Args: { "": string }; Returns: unknown }
+      st_geometricmedian: {
+        Args: {
+          fail_if_not_converged?: boolean
+          g: unknown
+          max_iter?: number
+          tolerance?: number
+        }
+        Returns: unknown
+      }
+      st_geometryfromtext: { Args: { "": string }; Returns: unknown }
+      st_geomfromewkt: { Args: { "": string }; Returns: unknown }
+      st_geomfromgeojson:
+        | { Args: { "": Json }; Returns: unknown }
+        | { Args: { "": Json }; Returns: unknown }
+        | { Args: { "": string }; Returns: unknown }
+      st_geomfromgml: { Args: { "": string }; Returns: unknown }
+      st_geomfromkml: { Args: { "": string }; Returns: unknown }
+      st_geomfrommarc21: { Args: { marc21xml: string }; Returns: unknown }
+      st_geomfromtext: { Args: { "": string }; Returns: unknown }
+      st_gmltosql: { Args: { "": string }; Returns: unknown }
+      st_hasarc: { Args: { geometry: unknown }; Returns: boolean }
+      st_hausdorffdistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      st_hexagon: {
+        Args: { cell_i: number; cell_j: number; origin?: unknown; size: number }
+        Returns: unknown
+      }
+      st_hexagongrid: {
+        Args: { bounds: unknown; size: number }
+        Returns: Record<string, unknown>[]
+      }
+      st_interpolatepoint: {
+        Args: { line: unknown; point: unknown }
+        Returns: number
+      }
+      st_intersection: {
+        Args: { geom1: unknown; geom2: unknown; gridsize?: number }
+        Returns: unknown
+      }
+      st_intersects:
+        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      st_isvaliddetail: {
+        Args: { flags?: number; geom: unknown }
+        Returns: Database["public"]["CompositeTypes"]["valid_detail"]
+        SetofOptions: {
+          from: "*"
+          to: "valid_detail"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      st_length:
+        | { Args: { geog: unknown; use_spheroid?: boolean }; Returns: number }
+        | { Args: { "": string }; Returns: number }
+      st_letters: { Args: { font?: Json; letters: string }; Returns: unknown }
+      st_linecrossingdirection: {
+        Args: { line1: unknown; line2: unknown }
+        Returns: number
+      }
+      st_linefromencodedpolyline: {
+        Args: { nprecision?: number; txtin: string }
+        Returns: unknown
+      }
+      st_linefromtext: { Args: { "": string }; Returns: unknown }
+      st_linelocatepoint: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      st_linetocurve: { Args: { geometry: unknown }; Returns: unknown }
+      st_locatealong: {
+        Args: { geometry: unknown; leftrightoffset?: number; measure: number }
+        Returns: unknown
+      }
+      st_locatebetween: {
+        Args: {
+          frommeasure: number
+          geometry: unknown
+          leftrightoffset?: number
+          tomeasure: number
+        }
+        Returns: unknown
+      }
+      st_locatebetweenelevations: {
+        Args: { fromelevation: number; geometry: unknown; toelevation: number }
+        Returns: unknown
+      }
+      st_longestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_makebox2d: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_makeline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_makevalid: {
+        Args: { geom: unknown; params: string }
+        Returns: unknown
+      }
+      st_maxdistance: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: number
+      }
+      st_minimumboundingcircle: {
+        Args: { inputgeom: unknown; segs_per_quarter?: number }
+        Returns: unknown
+      }
+      st_mlinefromtext: { Args: { "": string }; Returns: unknown }
+      st_mpointfromtext: { Args: { "": string }; Returns: unknown }
+      st_mpolyfromtext: { Args: { "": string }; Returns: unknown }
+      st_multilinestringfromtext: { Args: { "": string }; Returns: unknown }
+      st_multipointfromtext: { Args: { "": string }; Returns: unknown }
+      st_multipolygonfromtext: { Args: { "": string }; Returns: unknown }
+      st_node: { Args: { g: unknown }; Returns: unknown }
+      st_normalize: { Args: { geom: unknown }; Returns: unknown }
+      st_offsetcurve: {
+        Args: { distance: number; line: unknown; params?: string }
+        Returns: unknown
+      }
+      st_orderingequals: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_overlaps: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: boolean
+      }
+      st_perimeter: {
+        Args: { geog: unknown; use_spheroid?: boolean }
+        Returns: number
+      }
+      st_pointfromtext: { Args: { "": string }; Returns: unknown }
+      st_pointm: {
+        Args: {
+          mcoordinate: number
+          srid?: number
+          xcoordinate: number
+          ycoordinate: number
+        }
+        Returns: unknown
+      }
+      st_pointz: {
+        Args: {
+          srid?: number
+          xcoordinate: number
+          ycoordinate: number
+          zcoordinate: number
+        }
+        Returns: unknown
+      }
+      st_pointzm: {
+        Args: {
+          mcoordinate: number
+          srid?: number
+          xcoordinate: number
+          ycoordinate: number
+          zcoordinate: number
+        }
+        Returns: unknown
+      }
+      st_polyfromtext: { Args: { "": string }; Returns: unknown }
+      st_polygonfromtext: { Args: { "": string }; Returns: unknown }
+      st_project: {
+        Args: { azimuth: number; distance: number; geog: unknown }
+        Returns: unknown
+      }
+      st_quantizecoordinates: {
+        Args: {
+          g: unknown
+          prec_m?: number
+          prec_x: number
+          prec_y?: number
+          prec_z?: number
+        }
+        Returns: unknown
+      }
+      st_reduceprecision: {
+        Args: { geom: unknown; gridsize: number }
+        Returns: unknown
+      }
+      st_relate: { Args: { geom1: unknown; geom2: unknown }; Returns: string }
+      st_removerepeatedpoints: {
+        Args: { geom: unknown; tolerance?: number }
+        Returns: unknown
+      }
+      st_segmentize: {
+        Args: { geog: unknown; max_segment_length: number }
+        Returns: unknown
+      }
+      st_setsrid:
+        | { Args: { geog: unknown; srid: number }; Returns: unknown }
+        | { Args: { geom: unknown; srid: number }; Returns: unknown }
+      st_sharedpaths: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_shortestline: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_simplifypolygonhull: {
+        Args: { geom: unknown; is_outer?: boolean; vertex_fraction: number }
+        Returns: unknown
+      }
+      st_split: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
+      st_square: {
+        Args: { cell_i: number; cell_j: number; origin?: unknown; size: number }
+        Returns: unknown
+      }
+      st_squaregrid: {
+        Args: { bounds: unknown; size: number }
+        Returns: Record<string, unknown>[]
+      }
+      st_srid:
+        | { Args: { geog: unknown }; Returns: number }
+        | { Args: { geom: unknown }; Returns: number }
+      st_subdivide: {
+        Args: { geom: unknown; gridsize?: number; maxvertices?: number }
+        Returns: unknown[]
+      }
+      st_swapordinates: {
+        Args: { geom: unknown; ords: unknown }
+        Returns: unknown
+      }
+      st_symdifference: {
+        Args: { geom1: unknown; geom2: unknown; gridsize?: number }
+        Returns: unknown
+      }
+      st_symmetricdifference: {
+        Args: { geom1: unknown; geom2: unknown }
+        Returns: unknown
+      }
+      st_tileenvelope: {
+        Args: {
+          bounds?: unknown
+          margin?: number
+          x: number
+          y: number
+          zoom: number
+        }
+        Returns: unknown
+      }
+      st_touches: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      st_transform:
+        | {
+            Args: { from_proj: string; geom: unknown; to_proj: string }
+            Returns: unknown
+          }
+        | {
+            Args: { from_proj: string; geom: unknown; to_srid: number }
+            Returns: unknown
+          }
+        | { Args: { geom: unknown; to_proj: string }; Returns: unknown }
+      st_triangulatepolygon: { Args: { g1: unknown }; Returns: unknown }
+      st_union:
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
+        | {
+            Args: { geom1: unknown; geom2: unknown; gridsize: number }
+            Returns: unknown
+          }
+      st_voronoilines: {
+        Args: { extend_to?: unknown; g1: unknown; tolerance?: number }
+        Returns: unknown
+      }
+      st_voronoipolygons: {
+        Args: { extend_to?: unknown; g1: unknown; tolerance?: number }
+        Returns: unknown
+      }
+      st_within: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      st_wkbtosql: { Args: { wkb: string }; Returns: unknown }
+      st_wkttosql: { Args: { "": string }; Returns: unknown }
+      st_wrapx: {
+        Args: { geom: unknown; move: number; wrap: number }
+        Returns: unknown
+      }
+      unlockrows: { Args: { "": string }; Returns: number }
+      updategeometrysrid: {
+        Args: {
+          catalogn_name: string
+          column_name: string
+          new_srid_in: number
+          schema_name: string
+          table_name: string
+        }
+        Returns: string
+      }
+    }
     Enums: {
-      profile_status: ProfileStatus;
-      platform_role_type: PlatformRoleType;
-      organization_type: OrganizationType;
-      verification_status: VerificationStatus;
-      organization_member_role: OrganizationMemberRole;
-      member_status: MemberStatus;
-      invitation_status: InvitationStatus;
-      material_stream: MaterialStream;
-      material_risk_level: MaterialRiskLevel;
-      listing_source_type: ListingSourceType;
-      listing_status: ListingStatus;
-      photo_moderation_status: PhotoModerationStatus;
-      pickup_request_status: PickupRequestStatus;
-      pickup_status: PickupStatus;
-      measurement_method_type: MeasurementMethodType;
-      reception_status: ReceptionStatus;
-      outbox_status: OutboxStatus;
-      abuse_report_category: AbuseReportCategory;
-      abuse_report_status: AbuseReportStatus;
-    };
-  };
+      abuse_report_category:
+        | "inappropriate"
+        | "invalid_location"
+        | "already_collected"
+        | "contaminated"
+        | "hazardous"
+        | "privacy_exposure"
+        | "spam"
+      abuse_report_status: "open" | "reviewing" | "resolved" | "dismissed"
+      invitation_status: "pending" | "accepted" | "revoked" | "expired"
+      listing_source_type:
+        | "source_separated"
+        | "commercial"
+        | "household"
+        | "street_report"
+      listing_status:
+        | "draft"
+        | "published"
+        | "reserved"
+        | "closed"
+        | "cancelled"
+        | "expired"
+        | "hidden"
+      material_risk_level: "low" | "medium" | "prohibited"
+      material_stream: "organic" | "dry" | "reuse"
+      measurement_method_type:
+        | "estimated"
+        | "scale_measured"
+        | "container_volume"
+      member_status: "active" | "inactive" | "revoked"
+      organization_member_role:
+        | "owner"
+        | "dispatcher"
+        | "collector"
+        | "operator"
+        | "member"
+      organization_type:
+        | "cooperative"
+        | "business"
+        | "condo"
+        | "compost_operator"
+        | "community"
+      outbox_status: "pending" | "processing" | "sent" | "failed" | "dead"
+      photo_moderation_status:
+        | "pending_sanitization"
+        | "ready"
+        | "rejected"
+        | "hidden"
+      pickup_request_status:
+        | "pending"
+        | "accepted"
+        | "rejected"
+        | "expired"
+        | "cancelled"
+        | "fulfilled"
+      pickup_status:
+        | "scheduled"
+        | "assigned"
+        | "collected"
+        | "delivered"
+        | "cancelled"
+        | "exception"
+      platform_role_type: "moderator" | "admin"
+      profile_status: "active" | "suspended" | "deleted"
+      reception_status: "accepted" | "partial" | "rejected"
+      verification_status: "pending" | "verified" | "rejected" | "suspended"
+    }
+    CompositeTypes: {
+      geometry_dump: {
+        path: number[] | null
+        geom: unknown
+      }
+      valid_detail: {
+        valid: boolean | null
+        reason: string | null
+        location: unknown
+      }
+    }
+  }
 }
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      abuse_report_category: [
+        "inappropriate",
+        "invalid_location",
+        "already_collected",
+        "contaminated",
+        "hazardous",
+        "privacy_exposure",
+        "spam",
+      ],
+      abuse_report_status: ["open", "reviewing", "resolved", "dismissed"],
+      invitation_status: ["pending", "accepted", "revoked", "expired"],
+      listing_source_type: [
+        "source_separated",
+        "commercial",
+        "household",
+        "street_report",
+      ],
+      listing_status: [
+        "draft",
+        "published",
+        "reserved",
+        "closed",
+        "cancelled",
+        "expired",
+        "hidden",
+      ],
+      material_risk_level: ["low", "medium", "prohibited"],
+      material_stream: ["organic", "dry", "reuse"],
+      measurement_method_type: [
+        "estimated",
+        "scale_measured",
+        "container_volume",
+      ],
+      member_status: ["active", "inactive", "revoked"],
+      organization_member_role: [
+        "owner",
+        "dispatcher",
+        "collector",
+        "operator",
+        "member",
+      ],
+      organization_type: [
+        "cooperative",
+        "business",
+        "condo",
+        "compost_operator",
+        "community",
+      ],
+      outbox_status: ["pending", "processing", "sent", "failed", "dead"],
+      photo_moderation_status: [
+        "pending_sanitization",
+        "ready",
+        "rejected",
+        "hidden",
+      ],
+      pickup_request_status: [
+        "pending",
+        "accepted",
+        "rejected",
+        "expired",
+        "cancelled",
+        "fulfilled",
+      ],
+      pickup_status: [
+        "scheduled",
+        "assigned",
+        "collected",
+        "delivered",
+        "cancelled",
+        "exception",
+      ],
+      platform_role_type: ["moderator", "admin"],
+      profile_status: ["active", "suspended", "deleted"],
+      reception_status: ["accepted", "partial", "rejected"],
+      verification_status: ["pending", "verified", "rejected", "suspended"],
+    },
+  },
+} as const
+

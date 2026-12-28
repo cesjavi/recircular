@@ -289,12 +289,23 @@ END
 $$;
 
 -- ============================================================================
--- TEST 4: Organización pendiente NO puede solicitar retiro operativo (AC-02)
+-- TEST 4: Organización pendiente NO puede autoverificarse ni solicitar retiro (AC-02)
 -- ============================================================================
 SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000006', true);
 
 DO $$
 BEGIN
+  -- 4a. Intento de autoverificación por UPDATE de owner debe fallar
+  BEGIN
+    UPDATE public.organizations
+       SET verification_status = 'verified', verified_at = now()
+     WHERE id = '91000000-0000-4000-8000-000000000003';
+    RAISE EXCEPTION 'FAIL 4a: Owner de organización pendiente pudo autoverificarla vía UPDATE.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  -- 4b. Organización pendiente no puede insertar pickup_request
   BEGIN
     INSERT INTO public.pickup_requests (
       listing_id, requesting_org_id, requested_by, site_id, slot_id,
@@ -310,7 +321,7 @@ BEGIN
       'pending',
       now() + interval '3 hours'
     );
-    RAISE EXCEPTION 'FAIL 4a: Organización pendiente pudo insertar pickup_request.';
+    RAISE EXCEPTION 'FAIL 4b: Organización pendiente pudo insertar pickup_request.';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;

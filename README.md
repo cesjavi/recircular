@@ -2,7 +2,7 @@
 
 Plataforma de recuperación urbana para la Ciudad Autónoma de Buenos Aires (CABA) con prioridad en **orgánicos separados en origen**, trazabilidad de compostaje y articulación voluntaria con cooperativas de recuperadores y sitios receptores verificados.
 
-> **Estado del repositorio:** **P01 completado y desplegado en Vercel** (`https://recircular-nu.vercel.app`); **P02 (migraciones SQL, PostGIS, `btree_gist`, RLS, seed sintético y suite SQL de tests) escrito y validado estáticamente**, pendiente de ejecución contra un proyecto Supabase de desarrollo aislado (o Docker local).
+> **Estado del repositorio:** **P01 completado y desplegado en Vercel** (`https://recircular-nu.vercel.app`) y **P02 completado y verificado en vivo** sobre el proyecto Supabase de desarrollo aislado `recircular-dev` (`sa-east-1`, Postgres 17 + PostGIS + `btree_gist` + RLS + tipos reales generados). Próximo paso: **P03 — Auth, perfiles y organizaciones**.
 
 ---
 
