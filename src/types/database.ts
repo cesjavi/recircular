@@ -1722,6 +1722,10 @@ export type Database = {
         Returns: boolean
       }
       geomfromewkt: { Args: { "": string }; Returns: unknown }
+      get_impact_metrics: {
+        Args: { p_from?: string; p_org_id?: string; p_to?: string }
+        Returns: Json
+      }
       get_listing_matching_context: {
         Args: { p_listing_id: string; p_max_distance_m?: number }
         Returns: Json
@@ -1840,6 +1844,18 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      receive_pickup: {
+        Args: {
+          p_accepted_kg: number
+          p_idempotency_key: string
+          p_payload_hash: string
+          p_pickup_id: string
+          p_reason: string
+          p_received_kg: number
+          p_rejected_kg: number
+        }
+        Returns: Json
       }
       reject_pickup_request: {
         Args: { p_reason: string; p_request_id: string }

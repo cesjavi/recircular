@@ -589,3 +589,34 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         "200": { description: Excepción registrada }
+  /api/v1/pickups/{id}/receive:
+    post:
+      summary: Recepción inmutable en compostera por operador autorizado (exige Idempotency-Key; reconcilia reserved_kg -> accepted_kg)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Recepción registrada }
+        "200": { description: Replay idempotente }
+        "403": { description: Actor no es operador autorizado del sitio receptor verificado }
+        "409": { description: Recepción duplicada o conflicto de idempotencia }
+        "422": { description: Suma inválida, falta de motivo o exceso de capacidad }
+  /api/v1/impact:
+    get:
+      summary: Indicadores agregados sin doble conteo (estimado vs medido, denominadores, sin CO2 sin respaldo)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: orgId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Métricas trazables con co2AvoidedKg=null }

@@ -81,6 +81,13 @@ export function PickupsWorkspace() {
 
   const [exceptionOpenId, setExceptionOpenId] = useState<string | null>(null);
   const [exceptionReason, setExceptionReason] = useState("");
+
+  const [receiveOpenId, setReceiveOpenId] = useState<string | null>(null);
+  const [recReceivedKg, setRecReceivedKg] = useState("");
+  const [recAcceptedKg, setRecAcceptedKg] = useState("");
+  const [recRejectedKg, setRecRejectedKg] = useState("0");
+  const [recReason, setRecReason] = useState("");
+
   const [reloadTick, setReloadTick] = useState(0);
 
   const loadData = useCallback(() => {
@@ -277,7 +284,44 @@ export function PickupsWorkspace() {
         type: "ok",
         text: "Excepción auditada registrada correctamente.",
       });
-      await loadData();
+      loadData();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleConfirmReceive = async (pickupId: string) => {
+    setBusyId(pickupId);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/v1/pickups/${pickupId}/receive`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": makeIdempotencyKey("receive"),
+        },
+        body: JSON.stringify({
+          receivedKg: Number(recReceivedKg),
+          acceptedKg: Number(recAcceptedKg),
+          rejectedKg: Number(recRejectedKg),
+          reason: recReason.trim() || null,
+        }),
+      });
+      const json = (await res.json()) as { error?: { message?: string } };
+      if (!res.ok) {
+        setFeedback({
+          type: "error",
+          text: json.error?.message ?? "No se pudo registrar la recepción.",
+        });
+        return;
+      }
+      setReceiveOpenId(null);
+      setRecReason("");
+      setFeedback({
+        type: "ok",
+        text: "Recepción registrada y cupo reconciliado en compostera.",
+      });
+      loadData();
     } finally {
       setBusyId(null);
     }
@@ -379,13 +423,21 @@ export function PickupsWorkspace() {
           <h2 className="text-base font-bold">
             Retiros operativos ({pickups.length})
           </h2>
-          <button
-            type="button"
-            onClick={() => void loadData()}
-            className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] px-3 text-xs font-semibold"
-          >
-            Actualizar
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/impacto"
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-compost)] px-3 text-xs font-semibold text-[var(--color-compost)]"
+            >
+              Ver trazabilidad e impacto
+            </Link>
+            <button
+              type="button"
+              onClick={() => loadData()}
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] px-3 text-xs font-semibold"
+            >
+              Actualizar
+            </button>
+          </div>
         </div>
 
         {pickups.length === 0 ? (
@@ -505,6 +557,27 @@ export function PickupsWorkspace() {
                       </button>
                     ) : null}
 
+                    {pickup.status === "collected" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReceiveOpenId(
+                            receiveOpenId === pickup.id ? null : pickup.id
+                          );
+                          const baseKg = String(
+                            pickup.collectedKg ?? pickup.reservedKg ?? ""
+                          );
+                          setRecReceivedKg(baseKg);
+                          setRecAcceptedKg(baseKg);
+                          setRecRejectedKg("0");
+                          setRecReason("");
+                        }}
+                        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--color-compost)] px-4 text-sm font-semibold text-white"
+                      >
+                        Registrar recepción en compostera
+                      </button>
+                    ) : null}
+
                     {canOrdinaryCancel ? (
                       <button
                         type="button"
@@ -581,6 +654,71 @@ export function PickupsWorkspace() {
                         className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--color-compost)] px-4 text-sm font-semibold text-white disabled:opacity-50"
                       >
                         Guardar retiro
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {receiveOpenId === pickup.id ? (
+                    <div className="space-y-3 rounded-xl border border-[var(--color-sage-border)] bg-[var(--color-surface)] p-4">
+                      <p className="text-xs font-semibold text-[var(--color-compost)]">
+                        Recepción en compostera (solo operador autorizado) · Estimado:{" "}
+                        {pickup.estimatedListingKg ?? "—"} kg · Retirado:{" "}
+                        {pickup.collectedKg ?? "—"} kg
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className="space-y-1 text-xs font-medium">
+                          <span>Recibido total (kg)</span>
+                          <input
+                            type="number"
+                            step="0.1"
+                            min="0.1"
+                            value={recReceivedKg}
+                            onChange={(e) => setRecReceivedKg(e.target.value)}
+                            className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3 text-sm"
+                          />
+                        </label>
+                        <label className="space-y-1 text-xs font-medium">
+                          <span>Aceptado (kg)</span>
+                          <input
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            value={recAcceptedKg}
+                            onChange={(e) => setRecAcceptedKg(e.target.value)}
+                            className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3 text-sm"
+                          />
+                        </label>
+                        <label className="space-y-1 text-xs font-medium">
+                          <span>Rechazado (kg)</span>
+                          <input
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            value={recRejectedKg}
+                            onChange={(e) => setRecRejectedKg(e.target.value)}
+                            className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3 text-sm"
+                          />
+                        </label>
+                      </div>
+                      <label className="block space-y-1 text-xs font-medium">
+                        <span>
+                          Motivo (obligatorio si hay rechazo parcial o total; nunca se borra)
+                        </span>
+                        <input
+                          type="text"
+                          value={recReason}
+                          onChange={(e) => setRecReason(e.target.value)}
+                          placeholder="Ej.: restos mezclados con plásticos o exceso sobre cupo"
+                          className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3 text-sm"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={busyId === pickup.id || !recReceivedKg}
+                        onClick={() => void handleConfirmReceive(pickup.id)}
+                        className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--color-compost)] px-4 text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        Confirmar recepción inmutable
                       </button>
                     </div>
                   ) : null}
