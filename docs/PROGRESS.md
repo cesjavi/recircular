@@ -1,0 +1,84 @@
+# ReCircular — Registro de progreso y criterios de aceptación
+
+**Última actualización:** 2026-12-28  
+**Fase actual:** Fase 0 / P00 (Inicialización y reglas del agente) — Completado  
+**Próximo paso recomendado:** Revisar entregables de P00 y avanzar a **P01 — Scaffold y CI** (en paralelo a la validación operativa de Fase 0 en CABA).
+
+---
+
+## 1. Estado de fases y prompts
+
+| Prompt | Fase | Descripción | Estado | Notas / Bloqueos |
+|---|---|---|---|---|
+| P00 | 0–1 | Inicialización, reglas, ADR y documentación base | `done` | Repo Git inicializado en `main`; `ROADMAP.md` refinado a v1.1 y movido a `docs/ROADMAP.md`; creados `AGENTS.md`, `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`, `docs/adr/0001-stack.md`, `docs/adr/0002-pickup-flow-and-capacity.md`, `README.md` y `.gitignore`. |
+| P01 | 1 | Scaffold Next.js, Tailwind, tests y CI | `pending` | Sin módulos funcionales todavía. |
+| P02 | 1 | Esquema PostgreSQL, PostGIS, `btree_gist` y RLS | `pending` | **Riesgo de entorno:** no hay Docker ni `supabase` CLI instalados localmente; requiere proyecto Supabase remoto aislado o instalar Docker antes de validar migraciones/RLS. |
+| P03 | 1 | Auth SSR, perfiles, organizaciones y roles | `pending` | Depende de P01 y P02. |
+| P04 | 2A | Publicaciones, fotos saneadas (EXIF) y privacidad | `pending` | Depende de P02 y P03. |
+| P05 | 2A | Mapa MapLibre y búsqueda espacial pública | `pending` | Depende de P04 y proveedor/estilo de mapas configurable. |
+| P06 | 2A | Composteras, capacidad y cobertura (barrios CABA) | `pending` | Depende de P02, P03 y dataset GeoJSON de barrios/comunas CABA. |
+| P07 | 2A | Motor de matching determinista | `pending` | Depende de P04 y P06. |
+| P08 | 2B | Reservas, asignaciones, retiros y concurrencia | `pending` | Depende de P07; requiere DB real para tests de concurrencia. |
+| P09 | 2B | Recepción, rechazo y trazabilidad MVP | `pending` | Depende de P08. |
+| P10 | 2B | Alertas, outbox, cron, moderación y admin | `pending` | Depende de P08 y P09. |
+| P11 | 2C | Release candidate MVP y preparación piloto CABA | `pending` | Requiere AC-01 a AC-19 verificados y acuerdos reales de Fase 0. |
+| P12 | 3 | Recurrencias y logística cooperativa | `pending` | Post-MVP. |
+| P13 | 4 | Trazabilidad de compost y lotes | `pending` | Post-MVP. |
+| P14 | 5 | IA supervisada (feature flag) | `pending` | Post-MVP. |
+| P15 | 5 | Optimización de rutas e impacto | `pending` | Post-MVP. |
+| P16 | 6 | Sostenibilidad, hardening y expansión | `pending` | Post-MVP. |
+| P17 | Todas | Revisión crítica aplicada a cada fase | `pending` | Ejecutar al cierre de cada fase antes de integrar. |
+
+---
+
+## 2. Matriz de criterios de aceptación (AC-01 a AC-22)
+
+Estados permitidos: `pending` | `in_progress` | `verified` | `blocked`.  
+Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejecutada.
+
+| ID | Criterio | Fase / Prompt | Estado | Evidencia verificada |
+|---|---|---|---|---|
+| AC-01 | Usuario inicia/cierra sesión y no accede a datos privados de otros usuarios. | P03 | `pending` | — |
+| AC-02 | Organización no verificada no puede aceptar un retiro operativo de orgánicos ni recibirlo como sitio habilitado. | P03 / P06 | `pending` | — |
+| AC-03 | Vecino publica material permitido con ventana y ubicación; orgánicos mezclados o no admitidos se rechazan o envían a revisión. | P04 | `pending` | — |
+| AC-04 | Consulta pública jamás devuelve dirección, EXIF, coordenada original ni notas privadas. | P02 / P04 / P05 / P07 | `pending` | — |
+| AC-05 | Búsqueda por radio y cobertura devuelve casos esperados, incluidos bordes; filtros y paginación funcionan. | P05 / P06 / P07 | `pending` | — |
+| AC-06 | Foto falsa por extensión, sobredimensionada o de otro usuario es rechazada; objeto listo no contiene EXIF. | P04 | `pending` | — |
+| AC-07 | Sitio sin cupo, fuera de cobertura o material incompatible no aparece como match elegible. | P06 / P07 | `pending` | — |
+| AC-08 | Con dos solicitudes concurrentes para una publicación, solo una reserva activa se confirma. | P08 | `pending` | — |
+| AC-09 | Dos publicaciones reservando el mismo cupo simultáneamente no exceden capacidad. | P08 | `pending` | — |
+| AC-10 | Repetir mutación con igual clave no duplica retiro/evento; misma clave con payload distinto da 409. | P08 / P09 | `pending` | — |
+| AC-11 | Cancelación o vencimiento libera reserva una sola vez; después de retiro requiere resolución de excepción. | P08 / P10 | `pending` | — |
+| AC-12 | Solo recuperador asignado registra retiro; solo operador autorizado registra recepción. | P08 / P09 | `pending` | — |
+| AC-13 | Recepción parcial registra aceptado y rechazado; datos coherentes y diferencias con peso estimado visibles. | P09 | `pending` | — |
+| AC-14 | Dashboard cuenta kg aceptados una vez y no confunde estimados con medidos. | P09 / P13 | `pending` | — |
+| AC-15 | Notificaciones se entregan eventualmente sin duplicación lógica; fallo externo no rompe la transacción. | P10 | `pending` | — |
+| AC-16 | Moderación oculta publicación; auditoría registra actor, acción y motivo. | P10 | `pending` | — |
+| AC-17 | PWA usable a 360 px y con teclado; lista alternativa al mapa; estados offline claros. | P01 / P05 | `pending` | — |
+| AC-18 | Pruebas negativas RLS y Storage pasan incluso si se llaman APIs de Supabase directamente. | P02 / P03 / P06 / P08 / P10 | `pending` | — |
+| AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `pending` | — |
+| AC-20 | Lote no consume más kg de los aceptados; distribución no excede salida medida. | P13 (Fase 4) | `pending` | — |
+| AC-21 | Generación recurrente no duplica publicaciones al reintentar; rutas respetan ventanas. | P12 (Fase 3) | `pending` | — |
+| AC-22 | Propuesta IA no cambia categoría automáticamente ni autoriza material; revisión humana y opción manual. | P14 (Fase 5) | `pending` | — |
+
+---
+
+## 3. Bitácora de ejecución
+
+### 2026-12-28 — P00: Inicialización y reglas del agente
+- **Qué se realizó:**
+  - Inspección inicial del workspace (`d:\sistemas\reciclar`): contenía únicamente `ROADMAP.md` y no era un repositorio Git.
+  - Verificación de herramientas locales: `git` 2.55.0, `node` v24.18.0 y `npm` 11.16.0 disponibles; `docker` y `supabase` CLI **no encontrados**.
+  - Inicialización de Git (`git init -b main`) y creación de `.gitignore` base.
+  - Revisión y actualización de `ROADMAP.md` a versión 1.1, movido a `docs/ROADMAP.md` (con precisiones de flujo trilateral, `platform_roles`, `organization_invitations`, reconciliación de slots con `reserved_kg` + `accepted_kg` + `btree_gist`, anti-triangulación sobre `public_location`, notificaciones in-app en transacción, rate limiting en Postgres y foco de piloto CABA en orgánicos + barrios/comunas).
+  - Creación de `AGENTS.md`, `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`, `docs/adr/0001-stack.md`, `docs/adr/0002-pickup-flow-and-capacity.md` y `README.md`.
+- **Qué se verificó:**
+  - Presencia y versiones de `git`, `node` y `npm`.
+  - Integridad de la estructura documental creada.
+- **Qué NO se pudo verificar:**
+  - Ejecución de build, lint, typecheck, migraciones SQL o tests (no existe scaffold ni base de datos conectada en P00).
+  - Disponibilidad de entorno Docker/Supabase local (no instalado en esta estación Windows).
+- **Siguientes pasos:**
+  1. Revisar el diff de P00 y realizar el commit inicial si el usuario lo aprueba.
+  2. Ejecutar **P01 — Scaffold y CI** (Next.js App Router, TypeScript strict, Tailwind, Vitest, Playwright, `/api/healthz`, CI).
+  3. Antes de **P02**, definir credenciales de un proyecto Supabase remoto de desarrollo aislado (o instalar Docker Desktop) para poder ejecutar y probar migraciones y RLS reales.
