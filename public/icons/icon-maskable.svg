@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ReCircular">
+  <rect width="512" height="512" fill="#2D6A4F"/>
+  <circle cx="256" cy="256" r="136" fill="none" stroke="#FAF7F2" stroke-width="26" stroke-dasharray="570 140" stroke-linecap="round"/>
+  <path d="M256 168c-50 32-70 80-50 122 42 20 88 0 122-50 5-32-28-66-72-72z" fill="#D8F3DC"/>
+  <path d="M228 298c24-28 46-50 74-74" stroke="#2D6A4F" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <circle cx="352" cy="180" r="22" fill="#E07A5F"/>
+</svg>

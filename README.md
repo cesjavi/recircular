@@ -2,7 +2,7 @@
 
 Plataforma de recuperación urbana para la Ciudad Autónoma de Buenos Aires (CABA) con prioridad en **orgánicos separados en origen**, trazabilidad de compostaje y articulación voluntaria con cooperativas de recuperadores y sitios receptores verificados.
 
-> **Estado del repositorio:** **P00 completado** (documentación técnica, reglas del agente y ADRs). Todavía no se inicializó la aplicación Next.js ni las migraciones SQL (corresponden a P01 y P02).
+> **Estado del repositorio:** **P01 completado** (scaffold Next.js App Router, TypeScript strict, Tailwind CSS, layout responsive accesible 360 px, navegación por teclado, manifest PWA + fallback offline, validación de entorno, `/api/healthz`, Vitest, Playwright y CI en GitHub Actions). Aún sin base de datos ni autenticación (corresponden a P02 y P03).
 
 ---
 
@@ -17,53 +17,72 @@ Plataforma de recuperación urbana para la Ciudad Autónoma de Buenos Aires (CAB
 
 ---
 
-## Stack objetivo
+## Stack fijado (P01)
 
-- **Web / API:** Next.js (App Router) + React + TypeScript estricto + Tailwind CSS + Zod
-- **Base de datos y Auth:** Supabase (PostgreSQL + PostGIS + `btree_gist` + RLS + Auth SSR + Storage privado)
-- **Mapas:** MapLibre GL JS (proveedor de tiles y geocodificador configurables)
-- **Calidad y CI:** ESLint, Vitest, pruebas SQL/RLS, Playwright y GitHub Actions
-- **Despliegue:** Vercel (entornos aislados de desarrollo/preview y producción)
+- **Web / API:** Next.js `16.5.3` (App Router) + React `19.3.1` + TypeScript `5.9.3` (`strict: true`) + Tailwind CSS `4.3.5` + Zod `4.6.7`
+- **Base de datos y Auth (desde P02–P03):** Supabase (PostgreSQL + PostGIS + `btree_gist` + RLS + Auth SSR + Storage privado)
+- **Mapas (desde P05):** MapLibre GL JS (proveedor de tiles y geocodificador configurables)
+- **Calidad y CI:** ESLint `9.39.5` (`eslint-config-next`), Vitest `5.1.2`, Playwright `1.66.1` y GitHub Actions (`.github/workflows/ci.yml`)
+- **Despliegue:** Vercel (preview/staging y producción en entornos separados)
 
 ---
 
-## Modelo de ejecución y desarrollo
+## Cómo levantar el proyecto en local
 
-### Requisitos base
-- Node.js LTS (verificado en entorno local: `v24.18.0`) y `npm` (`11.16.0`)
+### Requisitos
+- Node.js `>=22` (verificado en entorno local: `v24.18.0`) y `npm` (`11.16.0`)
 - Git (`2.55.0`)
-- Para base de datos a partir de **P02**, elegir **una** de las dos rutas oficiales:
 
-#### Ruta A — Desarrollo local con Docker + Supabase CLI
+### Pasos rápidos (sin base de datos todavía)
+
+```bash
+# 1. Instalar dependencias exactas del lockfile
+npm ci
+
+# 2. (Opcional en P01) Copiar variables de entorno de ejemplo
+cp .env.example .env.local
+
+# 3. Levantar el servidor de desarrollo
+npm run dev
+```
+
+Abrir [http://localhost:3000](http://localhost:3000) y comprobar salud de la API en [http://localhost:3000/api/healthz](http://localhost:3000/api/healthz).
+
+### Comandos disponibles
+
+```bash
+npm run dev               # Servidor local de desarrollo (Next.js)
+npm run lint              # Análisis estático ESLint
+npm run typecheck         # Verificación TypeScript estricta (tsc --noEmit)
+npm run test              # Tests unitarios (Vitest)
+npm run test:watch        # Vitest en modo observación
+npm run test:integration  # Tests de integración/RLS/concurrencia (desde P02/P08)
+npm run test:e2e          # Tests E2E con Playwright (mobile 360px + desktop)
+npm run build             # Build de producción Next.js
+npm run start             # Servir el build de producción localmente
+npm run db:types          # Generación de tipos Supabase (se habilita en P02)
+```
+
+> Para ejecutar `npm run test:e2e` la primera vez en una máquina nueva, instalar Chromium de Playwright con `npx playwright install chromium` y compilar primero con `npm run build`.
+
+---
+
+## Modelo de base de datos (a partir de P02)
+
+Elegir **una** de las dos rutas oficiales:
+
+### Ruta A — Desarrollo local con Docker + Supabase CLI
 Recomendada si el equipo cuenta con Docker Desktop o un runtime de contenedores compatible:
 1. Instalar Docker y Supabase CLI (`npx supabase` o instalación local).
-2. Inicializar/levantar la pila local con `supabase start` (cuando exista `supabase/` en P02).
+2. Levantar la pila local con `supabase start` (cuando exista `supabase/` en P02).
 3. Aplicar migraciones y seed sintético con `supabase db reset`.
 4. Ejecutar pruebas SQL/RLS e integración contra la instancia local.
 
-#### Ruta B — Alternativa sin Docker: proyecto Supabase remoto aislado
+### Ruta B — Alternativa sin Docker: proyecto Supabase remoto aislado
 En estaciones sin Docker (como el entorno Windows actual), **no** usar nunca producción ni staging:
 1. Crear un proyecto Supabase exclusivo para desarrollo/pruebas (`recircular-dev-<persona>` o similar).
-2. Copiar `.env.example` a `.env.local` (archivo ignorado por Git) y completar URL y claves del proyecto de desarrollo aislado. Nunca pegar ni versionar credenciales ni `SUPABASE_SERVICE_ROLE_KEY`.
-3. Aplicar las migraciones de `supabase/migrations/` mediante `npx supabase db push` (enlazado al proyecto dev) o el flujo SQL documentado en P02.
-4. Ejecutar pruebas positivas y negativas de RLS, constraints y concurrencia únicamente contra ese proyecto aislado y regenerar tipos TypeScript (`npm run db:types`).
-
----
-
-## Comandos previstos (disponibles a partir de P01–P02)
-
-> Nota: `package.json` se creará en **P01**. Los siguientes comandos documentan el contrato de scripts planificado:
-
-```bash
-npm run dev               # Servidor local de desarrollo (P01)
-npm run lint              # Análisis estático ESLint (P01)
-npm run typecheck         # Verificación TypeScript estricta (P01)
-npm run test              # Tests unitarios con Vitest (P01)
-npm run test:integration  # Tests de integración, RLS y concurrencia (P02/P08)
-npm run test:e2e          # Tests E2E con Playwright (P01/P11)
-npm run build             # Build de producción Next.js (P01)
-npm run db:types          # Generación de tipos TypeScript desde Supabase (P02)
-```
+2. Copiar `.env.example` a `.env.local` (ignorado por Git) y completar URL y claves del proyecto de desarrollo aislado. Nunca pegar ni versionar credenciales ni `SUPABASE_SERVICE_ROLE_KEY`.
+3. Aplicar las migraciones de `supabase/migrations/` contra ese proyecto aislado y ejecutar allí las pruebas positivas y negativas de RLS, constraints y concurrencia.
 
 ---
 

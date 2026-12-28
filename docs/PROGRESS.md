@@ -1,8 +1,8 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 0 / P00 (Inicialización y reglas del agente) — Completado  
-**Próximo paso recomendado:** Revisar entregables de P00 y avanzar a **P01 — Scaffold y CI** (en paralelo a la validación operativa de Fase 0 en CABA).
+**Fase actual:** Fase 1 / P01 (Scaffold y CI) — Completado  
+**Próximo paso recomendado:** Revisar UI local / aprobar preview en Vercel si corresponde y avanzar a **P02 — PostgreSQL, PostGIS y RLS** (requiere definir proyecto Supabase remoto aislado o instalar Docker).
 
 ---
 
@@ -11,7 +11,7 @@
 | Prompt | Fase | Descripción | Estado | Notas / Bloqueos |
 |---|---|---|---|---|
 | P00 | 0–1 | Inicialización, reglas, ADR y documentación base | `done` | Repo Git inicializado en `main`; `ROADMAP.md` refinado a v1.1 y movido a `docs/ROADMAP.md`; creados `AGENTS.md`, `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`, `docs/adr/0001-stack.md`, `docs/adr/0002-pickup-flow-and-capacity.md`, `README.md` y `.gitignore`. |
-| P01 | 1 | Scaffold Next.js, Tailwind, tests y CI | `pending` | Sin módulos funcionales todavía. |
+| P01 | 1 | Scaffold Next.js, Tailwind, tests y CI | `done` | Next.js `16.5.3` + React `19.3.1` + TS `5.9.3` strict + Tailwind `4.3.5` + ESLint + Vitest + Playwright + `.github/workflows/ci.yml` + `/api/healthz` + layout 360px/teclado + manifest/offline. Sin despliegue a producción todavía. |
 | P02 | 1 | Esquema PostgreSQL, PostGIS, `btree_gist` y RLS | `pending` | **Riesgo de entorno:** no hay Docker ni `supabase` CLI instalados localmente; requiere proyecto Supabase remoto aislado o instalar Docker antes de validar migraciones/RLS. |
 | P03 | 1 | Auth SSR, perfiles, organizaciones y roles | `pending` | Depende de P01 y P02. |
 | P04 | 2A | Publicaciones, fotos saneadas (EXIF) y privacidad | `pending` | Depende de P02 y P03. |
@@ -54,9 +54,9 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 | AC-14 | Dashboard cuenta kg aceptados una vez y no confunde estimados con medidos. | P09 / P13 | `pending` | — |
 | AC-15 | Notificaciones se entregan eventualmente sin duplicación lógica; fallo externo no rompe la transacción. | P10 | `pending` | — |
 | AC-16 | Moderación oculta publicación; auditoría registra actor, acción y motivo. | P10 | `pending` | — |
-| AC-17 | PWA usable a 360 px y con teclado; lista alternativa al mapa; estados offline claros. | P01 / P05 | `pending` | — |
+| AC-17 | PWA usable a 360 px y con teclado; lista alternativa al mapa; estados offline claros. | P01 / P05 | `in_progress` | P01 verificado con Vitest + Playwright (`mobile-360` y `desktop-chromium`): 0 desborde horizontal en 6 rutas, skip-link por teclado, alternancia Lista/Mapa, manifest válido y `/offline` + banner `navigator.onLine`. Pendiente mapa MapLibre real en P05. |
 | AC-18 | Pruebas negativas RLS y Storage pasan incluso si se llaman APIs de Supabase directamente. | P02 / P03 / P06 / P08 / P10 | `pending` | — |
-| AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `pending` | — |
+| AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `in_progress` | P01 verificado localmente (`npm run lint`, `typecheck`, `test` 10/10, `build`, `test:e2e` 10/10) y workflow `.github/workflows/ci.yml` creado. Pendiente corrida remota en GitHub Actions y etapas DB/RLS/integración en P02–P11. |
 | AC-20 | Lote no consume más kg de los aceptados; distribución no excede salida medida. | P13 (Fase 4) | `pending` | — |
 | AC-21 | Generación recurrente no duplica publicaciones al reintentar; rutas respetan ventanas. | P12 (Fase 3) | `pending` | — |
 | AC-22 | Propuesta IA no cambia categoría automáticamente ni autoriza material; revisión humana y opción manual. | P14 (Fase 5) | `pending` | — |
@@ -64,6 +64,28 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P01: Scaffold, layout accesible y CI
+- **Qué se realizó:**
+  - Scaffold Next.js `16.5.3` (App Router) + React `19.3.1` + TypeScript `5.9.3` (`strict: true`) + Tailwind CSS `4.3.5` + Zod `4.6.7`, con versiones exactas fijadas en `package.json` y `package-lock.json`.
+  - Estructura modular del roadmap (`src/app/(public)`, `(auth)`, `(dashboard)`, `api/healthz`, `src/components`, `src/features`, `src/lib`, `src/types`, `tests/e2e`, `public/`).
+  - Layout responsive y accesible con navegación **Inicio**, **Mapa**, **Publicar**, **Mis retiros** y **Perfil**, skip-link de teclado, barra inferior móvil 360 px, identidad visual enfocada en compostaje sin datos ficticios presentados como reales, manifest PWA (`public/manifest.webmanifest` + iconos SVG locales), banner offline y página `/offline`.
+  - `.env.example` sin credenciales y validación Zod separada para cliente (`src/lib/env/public.ts`) y servidor (`src/lib/env/server.ts`, sin exponer secretos).
+  - Endpoint `GET /api/healthz` con `Cache-Control: no-store` y `X-Request-Id` validado, sin detalles internos ni secretos.
+  - Workflow CI en `.github/workflows/ci.yml` (`npm ci`, `lint`, `typecheck`, `test`, `build`).
+- **Qué se verificó (evidencia real ejecutada):**
+  - `npm run lint`: pasó (0 errores, 0 advertencias).
+  - `npm run typecheck`: pasó (0 errores).
+  - `npm run test`: 4 archivos, 10/10 tests aprobados.
+  - `npm run build`: compilación Turbopack y prerender de 9 rutas exitosos.
+  - `npm run test:e2e`: 10/10 tests Playwright aprobados en `mobile-360` (360×780) y `desktop-chromium` (1280×800), cubriendo `/api/healthz`, `/manifest.webmanifest`, cero desborde horizontal en las 6 rutas, foco de teclado en skip-link y alternancia Lista/Mapa.
+- **Qué NO se pudo verificar todavía:**
+  - Ejecución remota del workflow de GitHub Actions (sin remoto Git configurado aún).
+  - Despliegue en Vercel (CLI autenticada como `cesjavi`, pendiente autorización explícita de proyecto/entorno preview antes de vincular y subir).
+  - Migraciones, PostGIS, RLS y pruebas de integración (corresponden a P02).
+- **Siguientes pasos:**
+  1. Confirmar nombre de proyecto en Vercel para subir un **preview** (sin producción todavía) si el usuario desea revisarlo online.
+  2. Definir entorno Supabase aislado de desarrollo (remoto sin Docker o Docker local) y avanzar a **P02 — PostgreSQL, PostGIS y RLS**.
 
 ### 2026-12-28 — P00: Inicialización y reglas del agente
 - **Qué se realizó:**

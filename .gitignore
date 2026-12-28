@@ -9,6 +9,8 @@ out/
 build/
 dist/
 coverage/
+*.tsbuildinfo
+next-env.d.ts
 
 # Testing / Playwright
 test-results/
@@ -23,9 +25,10 @@ playwright/.cache/
 .env.production.local
 *.pem
 
-# Supabase local runtime
+# Supabase local runtime & Vercel local link
 supabase/.temp/
 supabase/.branches/
+.vercel/
 
 # Logs & OS files
 *.log
