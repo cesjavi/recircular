@@ -372,6 +372,10 @@ export function MapLibreCanvas({
         const maplibregl = await import("maplibre-gl");
         if (cancelled || !containerRef.current) return;
 
+        // MapLibre v6 resuelve el worker relativo a import.meta.url, lo cual falla con chunks
+        // hasheados de Next.js Turbopack; apuntamos explícitamente al worker servido en /public.
+        maplibregl.setWorkerUrl("/maplibre-gl-worker.js");
+
         const map = new maplibregl.Map({
           container: containerRef.current,
           style: effectiveStyleUrl,

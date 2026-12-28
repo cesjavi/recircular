@@ -11,6 +11,7 @@ dist/
 coverage/
 *.tsbuildinfo
 next-env.d.ts
+/public/maplibre-gl-worker.js
 
 # Testing / Playwright
 test-results/
