@@ -1,4 +1,3 @@
-// Generated from Supabase project recircular-dev (yraulrramhcvlujezstv)
 export type Json =
   | string
   | number
@@ -1629,6 +1628,10 @@ export type Database = {
         Returns: boolean
       }
       geomfromewkt: { Args: { "": string }; Returns: unknown }
+      get_listing_matching_context: {
+        Args: { p_listing_id: string; p_max_distance_m?: number }
+        Returns: Json
+      }
       gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown }
       longtransactionsenabled: {
         Args: Record<PropertyKey, never>
@@ -2686,4 +2689,3 @@ export const Constants = {
     },
   },
 } as const
-

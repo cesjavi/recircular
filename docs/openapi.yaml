@@ -320,6 +320,26 @@ paths:
         "200": { description: Foto saneada y lista }
         "422": { description: Archivo manipulado o inválido (crudo eliminado, marcado rejected) }
         "503": { description: Saneador no disponible (foto permanece pending_sanitization oculta) }
+  /api/v1/listings/{id}/matches:
+    get:
+      summary: Sitios receptores verificados compatibles y ranking determinista explicable (solo lectura; nunca reserva)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: maxDistanceM
+          in: query
+          schema: { type: integer, minimum: 100, maximum: 25000, default: 10000 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200": { description: Coincidencias ordenadas determinísticamente (o motivo seguro de no-match) sin datos privados }
+        "401": { description: Sesión requerida }
+        "403": { description: No es autor ni miembro de organización verificada }
+        "404": { description: Publicación no encontrada o borrador ajeno }
   /api/v1/listings/{id}/report:
     post:
       summary: Reportar abuso, contaminación, ubicación inválida o material ya retirado

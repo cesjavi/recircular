@@ -702,5 +702,54 @@ BEGIN
 END
 $$;
 
+-- ============================================================================
+-- TEST 11: Motor de matching determinista y privacidad (P07 / AC-04, AC-05, AC-07)
+-- ============================================================================
+RESET ROLE;
+SET LOCAL ROLE anon;
+
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.get_listing_matching_context('94000000-0000-4000-8000-000000000001'::uuid, 10000);
+    RAISE EXCEPTION 'FAIL 11a: anon pudo invocar get_listing_matching_context.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$$;
+
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+
+-- Vecino B (sin org verificada ni autor) no puede consultar matching de Vecino A
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000002', true);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.get_listing_matching_context('94000000-0000-4000-8000-000000000001'::uuid, 10000);
+    RAISE EXCEPTION 'FAIL 11b: Tercero sin org verificada pudo consultar matching ajeno.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$$;
+
+-- Autor (Vecino A) sí puede consultar contexto sanitizado sin direcciones privadas
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000001', true);
+DO $$
+DECLARE
+  v_ctx jsonb;
+BEGIN
+  v_ctx := public.get_listing_matching_context('94000000-0000-4000-8000-000000000001'::uuid, 10000);
+  IF (v_ctx->'listing'->>'id') <> '94000000-0000-4000-8000-000000000001' THEN
+    RAISE EXCEPTION 'FAIL 11c: get_listing_matching_context no devolvió la publicación solicitada.';
+  END IF;
+  IF v_ctx::text ILIKE '%Domicilio Secreto%' OR v_ctx::text ILIKE '%Clave de acceso privada%' THEN
+    RAISE EXCEPTION 'FAIL 11d: get_listing_matching_context expuso datos privados.';
+  END IF;
+END
+$$;
+
 RESET ROLE;
 ROLLBACK;

@@ -1,8 +1,8 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 2A / P06 (Composteras, capacidad y red de cooperativas) — Completado  
-**Próximo paso recomendado:** Avanzar a **P07 — Motor de matching** (`GET /api/v1/listings/:id/matches`) para cerrar Fase 2A.
+**Fase actual:** Fase 2A / P07 (Motor de matching determinista) — Completado (cierre de Fase 2A)  
+**Próximo paso recomendado:** Revisión crítica de Fase 2A (criterio P17) y avanzar a **P08 — Reservas, asignaciones, retiros y concurrencia** (inicio de Fase 2B).
 
 ---
 
@@ -17,7 +17,7 @@
 | P04 | 2A | Publicaciones, fotos saneadas (EXIF) y privacidad | `done` | Migración `08` (`listing-photos` privado + RLS Storage + RPCs `create_listing_with_private_location`, `publish_listing`, `cancel_listing`), `sharp` EXIF `.rotate()` + WebP + borrado de crudo, grilla 500 m, `/api/v1/materials`, `/listings`, fotos y reportes, UI `/publicar`, `docs/openapi.yaml` y `docs/SECURITY.md`. |
 | P05 | 2A | Mapa MapLibre y búsqueda espacial pública | `done` | Migración `09` (`search_public_listings` + índice parcial + `EXPLAIN ANALYZE` con `Index Scan` GiST en 6.18 ms sobre 500 filas), adaptador geocoder CABA (`GET /api/v1/geo/geocode`), `GET /api/v1/listings?lat=&lon=&radiusM=` con cursor estable y distancias en bandas de 100 m, MapLibre GL JS con clustering + atribución visible y lista accesible sin GPS en `/mapa`. |
 | P06 | 2A | Composteras, capacidad y cobertura (barrios CABA) | `done` | Migración `10` (`create_compost_site_with_private_location`, `admin_verify_compost_site`, `upsert_organization_coverage`, `update_capacity_slot_safe` `FOR UPDATE`, `check_point_in_org_coverage` `ST_Covers`), polígonos CABA + GeoJSON validator, API `/compost-sites`, `/material-rules`, `/capacity-slots`, `/organizations/:id/coverage`, `/admin/compost-sites/:id/verify` y UI `/composteras`. |
-| P07 | 2A | Motor de matching determinista | `pending` | Depende de P04 y P06. |
+| P07 | 2A | Motor de matching determinista | `done` | Migración `11` (`get_listing_matching_context` solo lectura `STABLE`, `ST_Covers` + distancias cuantizadas cada 100 m sobre `public_location`, acceso acotado a autor/org verificada/staff), motor en dos etapas (`filterEligibleCandidates` + `rankEligibleCandidates` determinista y explicable), `GET /api/v1/listings/:id/matches`, panel en `/mapa` y tests SQL/unit/API. |
 | P08 | 2B | Reservas, asignaciones, retiros y concurrencia | `pending` | Depende de P07; requiere DB real para tests de concurrencia. |
 | P09 | 2B | Recepción, rechazo y trazabilidad MVP | `pending` | Depende de P08. |
 | P10 | 2B | Alertas, outbox, cron, moderación y admin | `pending` | Depende de P08 y P09. |
@@ -44,7 +44,7 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 | AC-04 | Consulta pública jamás devuelve dirección, EXIF, coordenada original ni notas privadas. | P02 / P04 / P05 / P07 | `verified` | Verificado en DB/RLS (`recircular-dev`), API `/listings` (búsqueda espacial y `ST_Distance` estrictamente sobre `public_location` con distancias en bandas de 100 m, sin `address`/`pickupNotes`/`preciseLocation`), saneamiento EXIF (`sharp`) y guarda de cero secretos en componentes cliente. |
 | AC-05 | Búsqueda por radio y cobertura devuelve casos esperados, incluidos bordes; filtros y paginación funcionan. | P05 / P06 / P07 | `verified` | Verificado en vivo en `recircular-dev`: búsqueda por radio `ST_DWithin` + cursor estable + `EXPLAIN ANALYZE` GiST (6.18 ms) en P05, y predicado `check_point_in_org_coverage` (`ST_Covers`) validando punto interior, **borde exacto** y exterior sobre `MultiPolygon` en P06 (`ALL_P06_COMPOST_SITES_AND_COVERAGE_SQL_TESTS_PASSED`). |
 | AC-06 | Foto falsa por extensión, sobredimensionada o de otro usuario es rechazada; objeto listo no contiene EXIF. | P04 | `verified` | Verificado con `sharp` real en `src/lib/media/sanitize-image.test.ts` (JPEG con EXIF+orientación 6 → WebP sin EXIF/XMP/IPTC, HTML/PDF falsificados y >10 MB rechazados) y `src/app/api/v1/listings.test.ts` (upload ajeno `403`, archivo manipulado `422` con borrado de crudo, saneador no disponible `503` oculto) + bucket privado `listing-photos` verificado en `recircular-dev`. |
-| AC-07 | Sitio sin cupo, fuera de cobertura o material incompatible no aparece como match elegible. | P06 / P07 | `in_progress` | Reglas por material (`site_material_rules`), cupos `availableKg = maxKg - reservedKg - acceptedKg` sin solapamiento y coberturas `MultiPolygon` disponibles y probadas en P06. Pendiente motor `GET /api/v1/listings/:id/matches` en P07. |
+| AC-07 | Sitio sin cupo, fuera de cobertura o material incompatible no aparece como match elegible. | P06 / P07 | `verified` | Verificado en P06 y P07: `get_listing_matching_context` en `recircular-dev` (`ALL_P07_MATCHING_SQL_TESTS_PASSED` + Test 11 en `supabase/tests/rls_and_constraints.sql`), `src/features/matching/engine.test.ts` (11/11: material incompatible, tope por entrega, sin cupo, caso de borde exacto, fuera de cobertura, sitio/org pendiente, publicación vencida, ventana sin solapamiento, desempate determinista y pesos configurables) y `src/app/api/v1/listings-matches.test.ts` (6/6: `401`/`403`/`404`/`200`, `reserved: false`, cero datos privados). |
 | AC-08 | Con dos solicitudes concurrentes para una publicación, solo una reserva activa se confirma. | P08 | `pending` | — |
 | AC-09 | Dos publicaciones reservando el mismo cupo simultáneamente no exceden capacidad. | P08 | `pending` | — |
 | AC-10 | Repetir mutación con igual clave no duplica retiro/evento; misma clave con payload distinto da 409. | P08 / P09 | `pending` | — |
@@ -55,8 +55,8 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 | AC-15 | Notificaciones se entregan eventualmente sin duplicación lógica; fallo externo no rompe la transacción. | P10 | `pending` | — |
 | AC-16 | Moderación oculta publicación; auditoría registra actor, acción y motivo. | P10 | `pending` | — |
 | AC-17 | PWA usable a 360 px y con teclado; lista alternativa al mapa; estados offline claros. | P01 / P05 | `verified` | Verificado con Vitest + Playwright (`mobile-360` 360×780 y `desktop-chromium` 1280×800): 0 desborde horizontal en las 6 rutas, skip-link por teclado, alternancia accesible Lista / Mapa con MapLibre GL JS (sin requerir GPS y con atribución visible), manifest válido y `/offline` + banner `navigator.onLine`. |
-| AC-18 | Pruebas negativas RLS y Storage pasan incluso si se llaman APIs de Supabase directamente. | P02 / P03 / P06 / P08 / P10 | `in_progress` | Capa DB/RLS/Storage **verificada en vivo** en `recircular-dev` (Tests 1–10 en `supabase/tests/rls_and_constraints.sql` + Security Advisors con 0 hallazgos `anon` en nuestras RPCs), incluyendo anónimo, vecino cruzado, autoverificación por INSERT/UPDATE, org/sitio pendiente, alteración directa de `reserved_kg` y bucket privado `listing-photos`. Pendiente RPCs de reservas/recepción/moderación (P08–P10). |
-| AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `in_progress` | Suite local completa verificada hasta P06 (`npm run lint`, `typecheck`, `test` 59/59, `build` 37 rutas, `test:e2e` 10/10), 10 migraciones aplicadas en `recircular-dev` y Preview desplegado en Vercel. Pendiente corrida remota en GitHub Actions y tests de concurrencia en P08–P11. |
+| AC-18 | Pruebas negativas RLS y Storage pasan incluso si se llaman APIs de Supabase directamente. | P02 / P03 / P06 / P08 / P10 | `in_progress` | Capa DB/RLS/Storage **verificada en vivo** en `recircular-dev` (Tests 1–11 en `supabase/tests/rls_and_constraints.sql` + Security Advisors con 0 hallazgos `anon` en nuestras RPCs), incluyendo anónimo, vecino cruzado, autoverificación por INSERT/UPDATE, org/sitio pendiente, alteración directa de `reserved_kg`, bucket privado `listing-photos` y `get_listing_matching_context`. Pendiente RPCs de reservas/recepción/moderación (P08–P10). |
+| AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `in_progress` | Suite local completa verificada hasta P07 (`npm run lint`, `typecheck`, `test` 76/76, `build` 38 rutas, `test:e2e` 10/10), 11 migraciones aplicadas en `recircular-dev` y despliegue en vivo en Vercel. Pendiente corrida remota en GitHub Actions y tests de concurrencia en P08–P11. |
 | AC-20 | Lote no consume más kg de los aceptados; distribución no excede salida medida. | P13 (Fase 4) | `pending` | — |
 | AC-21 | Generación recurrente no duplica publicaciones al reintentar; rutas respetan ventanas. | P12 (Fase 3) | `pending` | — |
 | AC-22 | Propuesta IA no cambia categoría automáticamente ni autoriza material; revisión humana y opción manual. | P14 (Fase 5) | `pending` | — |
@@ -64,6 +64,18 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P07: Motor de matching determinista (cierre de Fase 2A)
+- **Qué se realizó:**
+  - Migración `20261229010000_11_matching_candidates_rpc.sql` aplicada en `recircular-dev`: RPC `STABLE` `public.get_listing_matching_context(p_listing_id, p_max_distance_m)` con `REVOKE ALL ... FROM PUBLIC, anon`, control explícito de identidad (autor, miembro de organización verificada o staff), evaluación espacial `ST_Covers` y distancias cuantizadas cada 100 m estrictamente sobre `public_location` (cero acceso a tablas privadas ni exposición de organizaciones pendientes).
+  - Motor de matching en dos etapas separadas (`src/features/matching/engine.ts`): `filterEligibleCandidates` (elegibilidad dura: vigencia lazy, orgánico separado en origen, cobertura verificada, sitio/org verificados, regla por material y tope por entrega, solapamiento horario positivo, `availableKg >= estimatedKg`) y `rankEligibleCandidates` (ranking determinista explicable por distancia aproximada, disponibilidad y margen de cupo con cadena completa de desempate y pesos configurables).
+  - Endpoint `GET /api/v1/listings/:id/matches` (`src/app/api/v1/listings/[id]/matches/route.ts`) de solo lectura (`reserved: false`, `Cache-Control: no-store`), contrato OpenAPI actualizado (`docs/openapi.yaml`) y consulta interactiva "Ver sitios compatibles" en `/mapa`.
+  - Pruebas agregadas: `src/features/matching/engine.test.ts` (11 casos), `src/app/api/v1/listings-matches.test.ts` (6 casos) y Test 11 en `supabase/tests/rls_and_constraints.sql`.
+- **Qué se verificó (evidencia real ejecutada):**
+  - Live SQL en `recircular-dev` (`ROLLBACK`): `ALL_P07_MATCHING_SQL_TESTS_PASSED` y Security Advisors con **0 hallazgos `anon`** en nuestras RPCs.
+  - `npm run lint` (0 errores/warnings), `npm run typecheck` (0 errores), `npm run test` (17 archivos, 76/76 aprobados), `npm run build` (38 rutas + Proxy) y `npm run test:e2e` (10/10 en `mobile-360` y `desktop-chromium`).
+- **Siguientes pasos:**
+  1. Avanzar a **P08 — Reservas, asignaciones, retiros y concurrencia** (Fase 2B), incluyendo RPC transaccional, `Idempotency-Key` y tests de concurrencia en conexiones reales.
 
 ### 2026-12-28 — P06: Composteras, capacidad y red de cooperativas + Preview en Vercel
 - **Qué se realizó:**

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ListIcon, NavIcon, ShieldIcon } from "@/components/icons";
+import type { MatchingResultDto } from "@/features/matching/engine";
 import {
   CABA_NEIGHBORHOOD_PRESETS,
   DEFAULT_CABA_CENTER,
@@ -54,6 +55,51 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  const [matchOpenId, setMatchOpenId] = useState<string | null>(null);
+  const [matchLoadingId, setMatchLoadingId] = useState<string | null>(null);
+  const [matchError, setMatchError] = useState<string | null>(null);
+  const [matchResult, setMatchResult] = useState<MatchingResultDto | null>(null);
+
+  const handleCheckMatches = async (listingId: string) => {
+    if (matchOpenId === listingId && !matchLoadingId) {
+      setMatchOpenId(null);
+      return;
+    }
+    setSelectedId(listingId);
+    setMatchOpenId(listingId);
+    setMatchLoadingId(listingId);
+    setMatchError(null);
+    setMatchResult(null);
+
+    try {
+      const response = await fetch(
+        `/api/v1/listings/${listingId}/matches?maxDistanceM=10000&limit=5`
+      );
+      const json = (await response.json()) as {
+        data?: MatchingResultDto;
+        error?: { code?: string; message?: string };
+      };
+      if (!response.ok || !json.data) {
+        if (response.status === 401) {
+          setMatchError(
+            "Iniciá sesión como autor o miembro de una organización verificada para consultar sitios compatibles."
+          );
+        } else {
+          setMatchError(
+            json.error?.message ??
+              "No pudimos evaluar sitios compatibles en este momento."
+          );
+        }
+        return;
+      }
+      setMatchResult(json.data);
+    } catch {
+      setMatchError("Sin conexión con el servidor al consultar sitios compatibles.");
+    } finally {
+      setMatchLoadingId(null);
+    }
+  };
 
   const buildSearchParams = useCallback(
     (cursor?: string | null) => {
@@ -397,6 +443,73 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
                         : "Sin peso estimado"}{" "}
                       · Ubicación aproximada (grilla 500 m)
                     </p>
+
+                    {item.stream === "organic" ? (
+                      <div className="mt-3 space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
+                        <button
+                          type="button"
+                          onClick={() => void handleCheckMatches(item.id)}
+                          aria-expanded={matchOpenId === item.id}
+                          className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-compost)] px-3 text-xs font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
+                        >
+                          {matchLoadingId === item.id
+                            ? "Evaluando compatibilidad..."
+                            : matchOpenId === item.id
+                              ? "Ocultar sitios compatibles"
+                              : "Ver sitios compatibles"}
+                        </button>
+
+                        {matchOpenId === item.id && matchError ? (
+                          <p
+                            role="status"
+                            className="rounded-lg bg-[var(--color-warning-soft)] p-2.5 text-xs text-[var(--color-warning-ink)]"
+                          >
+                            {matchError}
+                          </p>
+                        ) : null}
+
+                        {matchOpenId === item.id &&
+                        matchResult &&
+                        matchResult.listingId === item.id ? (
+                          <div className="space-y-2 rounded-lg bg-[var(--color-surface)] p-3 text-xs">
+                            {matchResult.matches.length === 0 ? (
+                              <p className="text-[var(--color-ink-muted)]">
+                                {matchResult.noMatch?.message ??
+                                  "Sin sitios receptores compatibles por el momento."}
+                              </p>
+                            ) : (
+                              <>
+                                <p className="font-semibold text-[var(--color-compost)]">
+                                  Sitios compatibles sugeridos ({matchResult.matches.length}) · Sin reserva automática
+                                </p>
+                                <ul className="space-y-2">
+                                  {matchResult.matches.map((m) => (
+                                    <li
+                                      key={`${m.siteId}-${m.slot.id}`}
+                                      className="rounded-lg border border-[var(--color-border-subtle)] p-2.5"
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-1">
+                                        <span className="font-semibold text-[var(--color-ink)]">
+                                          {m.siteName}
+                                        </span>
+                                        <span className="text-[var(--color-ink-muted)]">
+                                          {formatApproxDistance(m.approxDistanceM)} · Cupo {m.slot.availableKg} kg
+                                        </span>
+                                      </div>
+                                      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] text-[var(--color-ink-muted)]">
+                                        {m.reasons.slice(0, 3).map((r) => (
+                                          <li key={r.code}>{r.label}</li>
+                                        ))}
+                                      </ul>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </li>
                 );
               })}
