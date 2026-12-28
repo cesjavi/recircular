@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-28  
 **Fase actual:** Fase 1 / P01 (Scaffold y CI) — Completado  
-**Próximo paso recomendado:** Revisar UI local / aprobar preview en Vercel si corresponde y avanzar a **P02 — PostgreSQL, PostGIS y RLS** (requiere definir proyecto Supabase remoto aislado o instalar Docker).
+**Próximo paso recomendado:** Revisar la app desplegada en Vercel (`https://recircular-nu.vercel.app`) y avanzar a **P02 — PostgreSQL, PostGIS y RLS** (definiendo antes un proyecto Supabase remoto de desarrollo aislado o Docker local).
 
 ---
 
@@ -11,7 +11,7 @@
 | Prompt | Fase | Descripción | Estado | Notas / Bloqueos |
 |---|---|---|---|---|
 | P00 | 0–1 | Inicialización, reglas, ADR y documentación base | `done` | Repo Git inicializado en `main`; `ROADMAP.md` refinado a v1.1 y movido a `docs/ROADMAP.md`; creados `AGENTS.md`, `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`, `docs/adr/0001-stack.md`, `docs/adr/0002-pickup-flow-and-capacity.md`, `README.md` y `.gitignore`. |
-| P01 | 1 | Scaffold Next.js, Tailwind, tests y CI | `done` | Next.js `16.5.3` + React `19.3.1` + TS `5.9.3` strict + Tailwind `4.3.5` + ESLint + Vitest + Playwright + `.github/workflows/ci.yml` + `/api/healthz` + layout 360px/teclado + manifest/offline. Sin despliegue a producción todavía. |
+| P01 | 1 | Scaffold Next.js, Tailwind, tests y CI | `done` | Next.js `16.5.3` + React `19.3.1` + TS `5.9.3` strict + Tailwind `4.3.5` + ESLint + Vitest + Playwright + `.github/workflows/ci.yml` + `/api/healthz` + layout 360px/teclado + manifest/offline. Desplegado y verificado en Vercel (`https://recircular-nu.vercel.app`). |
 | P02 | 1 | Esquema PostgreSQL, PostGIS, `btree_gist` y RLS | `pending` | **Riesgo de entorno:** no hay Docker ni `supabase` CLI instalados localmente; requiere proyecto Supabase remoto aislado o instalar Docker antes de validar migraciones/RLS. |
 | P03 | 1 | Auth SSR, perfiles, organizaciones y roles | `pending` | Depende de P01 y P02. |
 | P04 | 2A | Publicaciones, fotos saneadas (EXIF) y privacidad | `pending` | Depende de P02 y P03. |
@@ -79,13 +79,12 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
   - `npm run test`: 4 archivos, 10/10 tests aprobados.
   - `npm run build`: compilación Turbopack y prerender de 9 rutas exitosos.
   - `npm run test:e2e`: 10/10 tests Playwright aprobados en `mobile-360` (360×780) y `desktop-chromium` (1280×800), cubriendo `/api/healthz`, `/manifest.webmanifest`, cero desborde horizontal en las 6 rutas, foco de teclado en skip-link y alternancia Lista/Mapa.
+  - Despliegue en Vercel (`cesjavis-projects/recircular`, primer deploy asignado por Vercel a `https://recircular-nu.vercel.app`, futuros `vercel deploy` irán a preview): verificado `GET /` (`HTTP 200`) y `GET /api/healthz` (`HTTP 200`, `Cache-Control: no-store, max-age=0`, sin secretos).
 - **Qué NO se pudo verificar todavía:**
   - Ejecución remota del workflow de GitHub Actions (sin remoto Git configurado aún).
-  - Despliegue en Vercel (CLI autenticada como `cesjavi`, pendiente autorización explícita de proyecto/entorno preview antes de vincular y subir).
   - Migraciones, PostGIS, RLS y pruebas de integración (corresponden a P02).
 - **Siguientes pasos:**
-  1. Confirmar nombre de proyecto en Vercel para subir un **preview** (sin producción todavía) si el usuario desea revisarlo online.
-  2. Definir entorno Supabase aislado de desarrollo (remoto sin Docker o Docker local) y avanzar a **P02 — PostgreSQL, PostGIS y RLS**.
+  1. Definir entorno Supabase aislado de desarrollo (proyecto Supabase remoto sin Docker, o instalar Docker Desktop) y avanzar a **P02 — PostgreSQL, PostGIS y RLS**.
 
 ### 2026-12-28 — P00: Inicialización y reglas del agente
 - **Qué se realizó:**
