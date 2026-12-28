@@ -592,5 +592,115 @@ BEGIN
 END
 $$;
 
+-- ============================================================================
+-- TEST 10: Composteras, cobertura MultiPolygon y slots seguros (P06 / AC-06)
+-- ============================================================================
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000003', true);
+
+DO $$
+DECLARE
+  v_org_id   constant uuid := '91000000-0000-4000-8000-000000000001';
+  v_site     record;
+  v_cov      record;
+  v_poly     constant jsonb := '{"type":"MultiPolygon","coordinates":[[[[-58.455,-34.626],[-58.431,-34.626],[-58.431,-34.610],[-58.455,-34.610],[-58.455,-34.626]]]]}'::jsonb;
+BEGIN
+  SELECT * INTO v_site
+    FROM public.create_compost_site_with_private_location(
+      v_org_id,
+      'Compostera Test P06',
+      -34.6188,
+      -58.4422,
+      'Domicilio Privado Compostera P06 123',
+      'Portón verde',
+      'Solo orgánicos limpios',
+      '{"mon":{"open":"09:00","close":"17:00"}}'::jsonb,
+      'America/Argentina/Buenos_Aires'
+    );
+
+  IF v_site.verification_status <> 'pending' THEN
+    RAISE EXCEPTION 'FAIL 10a: El sitio debe crearse en verification_status = pending.';
+  END IF;
+
+  SELECT * INTO v_cov
+    FROM public.upsert_organization_coverage(v_org_id, 'Caballito Test P06', v_poly);
+
+  IF NOT public.check_point_in_org_coverage(v_org_id, -34.6180, -58.4430) THEN
+    RAISE EXCEPTION 'FAIL 10b1: Punto interior no reconocido dentro de cobertura.';
+  END IF;
+
+  IF NOT public.check_point_in_org_coverage(v_org_id, -34.6180, -58.4550) THEN
+    RAISE EXCEPTION 'FAIL 10b2: Punto sobre el borde exacto no reconocido por ST_Covers.';
+  END IF;
+
+  IF public.check_point_in_org_coverage(v_org_id, -34.5500, -58.4600) THEN
+    RAISE EXCEPTION 'FAIL 10b3: Punto exterior reconocido erróneamente dentro de cobertura.';
+  END IF;
+
+  -- No admin no puede verificar sitio
+  BEGIN
+    PERFORM * FROM public.admin_verify_compost_site(v_site.id, 'verified', 'Autoverificación');
+    RAISE EXCEPTION 'FAIL 10e: Un usuario sin platform_roles pudo verificar un sitio.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  PERFORM set_config('recircular.test_p06_site_id', v_site.id::text, true);
+END
+$$;
+
+-- Platform admin verifica el sitio antes de operar cupos
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000007', true);
+
+DO $$
+DECLARE
+  v_site_id  uuid := current_setting('recircular.test_p06_site_id')::uuid;
+  v_verified record;
+BEGIN
+  SELECT * INTO v_verified FROM public.admin_verify_compost_site(v_site_id, 'verified', 'Verificado en test P06');
+  IF v_verified.verification_status <> 'verified' THEN
+    RAISE EXCEPTION 'FAIL 10f: Platform admin no pudo verificar el sitio.';
+  END IF;
+END
+$$;
+
+-- Crear slot con consumo simulado como owner de DB y probar update_capacity_slot_safe
+RESET ROLE;
+DO $$
+DECLARE
+  v_site_id uuid := current_setting('recircular.test_p06_site_id')::uuid;
+  v_slot_id uuid;
+BEGIN
+  INSERT INTO public.site_capacity_slots (site_id, start_at, end_at, max_kg, reserved_kg, accepted_kg)
+  VALUES (v_site_id, now() + interval '1 day', now() + interval '1 day 4 hours', 50, 20, 10)
+  RETURNING id INTO v_slot_id;
+
+  PERFORM set_config('recircular.test_p06_slot_id', v_slot_id::text, true);
+END
+$$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000003', true);
+
+DO $$
+DECLARE
+  v_slot_id uuid := current_setting('recircular.test_p06_slot_id')::uuid;
+  v_updated record;
+BEGIN
+  BEGIN
+    PERFORM * FROM public.update_capacity_slot_safe(v_slot_id, 25, NULL, NULL);
+    RAISE EXCEPTION 'FAIL 10c: Se permitió reducir max_kg debajo de reserved_kg + accepted_kg.';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+
+  SELECT * INTO v_updated FROM public.update_capacity_slot_safe(v_slot_id, 60, NULL, NULL);
+  IF v_updated.max_kg <> 60 THEN
+    RAISE EXCEPTION 'FAIL 10d: update_capacity_slot_safe no actualizó max_kg a 60.';
+  END IF;
+END
+$$;
+
 RESET ROLE;
 ROLLBACK;
