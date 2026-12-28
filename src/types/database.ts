@@ -1371,6 +1371,69 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      cancel_listing: {
+        Args: { p_listing_id: string; p_reason?: string }
+        Returns: {
+          author_id: string
+          available_from: string
+          available_to: string
+          created_at: string
+          description: string | null
+          estimated_kg: number | null
+          expires_at: string
+          id: string
+          material_id: string
+          org_id: string | null
+          public_location: unknown
+          source_type: Database["public"]["Enums"]["listing_source_type"]
+          status: Database["public"]["Enums"]["listing_status"]
+          title: string
+          units: number | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "listings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_listing_with_private_location: {
+        Args: {
+          p_address: string
+          p_available_from: string
+          p_available_to: string
+          p_description: string
+          p_estimated_kg: number
+          p_expires_at: string
+          p_lat: number
+          p_lon: number
+          p_material_code: string
+          p_org_id?: string
+          p_pickup_notes?: string
+          p_source_type: Database["public"]["Enums"]["listing_source_type"]
+          p_title: string
+          p_units: number
+        }
+        Returns: {
+          available_from: string
+          available_to: string
+          created_at: string
+          description: string
+          estimated_kg: number
+          expires_at: string
+          id: string
+          material_code: string
+          material_label: string
+          public_lat: number
+          public_lon: number
+          source_type: Database["public"]["Enums"]["listing_source_type"]
+          status: Database["public"]["Enums"]["listing_status"]
+          stream: Database["public"]["Enums"]["material_stream"]
+          title: string
+          units: number
+        }[]
+      }
       disablelongtransactions: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -1594,6 +1657,33 @@ export type Database = {
       postgis_wagyu_version: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      publish_listing: {
+        Args: { p_listing_id: string }
+        Returns: {
+          author_id: string
+          available_from: string
+          available_to: string
+          created_at: string
+          description: string | null
+          estimated_kg: number | null
+          expires_at: string
+          id: string
+          material_id: string
+          org_id: string | null
+          public_location: unknown
+          source_type: Database["public"]["Enums"]["listing_source_type"]
+          status: Database["public"]["Enums"]["listing_status"]
+          title: string
+          units: number | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "listings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       st_3dclosestpoint: {
         Args: { geom1: unknown; geom2: unknown }

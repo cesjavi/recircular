@@ -459,5 +459,68 @@ BEGIN
 END
 $$;
 
+-- ============================================================================
+-- TEST 8: Bucket privado Storage y RPCs de publicaciones P04
+-- ============================================================================
+RESET ROLE;
+
+DO $$
+DECLARE
+  v_is_pub boolean;
+BEGIN
+  SELECT public INTO v_is_pub FROM storage.buckets WHERE id = 'listing-photos';
+  IF v_is_pub IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'FAIL 8a: Bucket listing-photos no existe o es público.';
+  END IF;
+END
+$$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000001', true);
+
+DO $$
+DECLARE
+  v_created record;
+  v_pub     public.listings;
+  v_can     public.listings;
+BEGIN
+  SELECT * INTO v_created
+    FROM public.create_listing_with_private_location(
+      'coffee_grounds',
+      'Borra de café P04',
+      'Recipiente limpio',
+      6.500,
+      NULL,
+      'source_separated',
+      now() + interval '1 hour',
+      now() + interval '4 hours',
+      now() + interval '6 hours',
+      -34.622345,
+      -58.451789,
+      'Domicilio Secreto P04 555',
+      'Timbre secreto',
+      NULL
+    );
+
+  IF v_created.status <> 'draft' THEN
+    RAISE EXCEPTION 'FAIL 8b1: La publicación no nació en draft.';
+  END IF;
+
+  IF abs(v_created.public_lat - (-34.622345)) < 0.000001 AND abs(v_created.public_lon - (-58.451789)) < 0.000001 THEN
+    RAISE EXCEPTION 'FAIL 8b2: public_location devolvió la coordenada exacta.';
+  END IF;
+
+  v_pub := public.publish_listing(v_created.id);
+  IF v_pub.status <> 'published' THEN
+    RAISE EXCEPTION 'FAIL 8c: publish_listing no transicionó a published.';
+  END IF;
+
+  v_can := public.cancel_listing(v_created.id, 'Cancelación test');
+  IF v_can.status <> 'cancelled' THEN
+    RAISE EXCEPTION 'FAIL 8d: cancel_listing no transicionó a cancelled.';
+  END IF;
+END
+$$;
+
 RESET ROLE;
 ROLLBACK;

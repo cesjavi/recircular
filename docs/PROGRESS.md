@@ -1,8 +1,8 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 1 / P03 (Auth, perfiles y organizaciones) — Completado  
-**Próximo paso recomendado:** Aplicar revisión de cierre de Fase 1 (**P17**) o avanzar a **P04 — Publicaciones, fotos y privacidad** (Fase 2A).
+**Fase actual:** Fase 2A / P04 (Publicaciones, fotos y privacidad) — Completado  
+**Próximo paso recomendado:** Avanzar a **P05 — Mapa y búsqueda espacial** (MapLibre GL JS + búsqueda PostGIS estrictamente sobre `public_location`).
 
 ---
 
@@ -14,7 +14,7 @@
 | P01 | 1 | Scaffold Next.js, Tailwind, tests y CI | `done` | Next.js `16.5.3` + React `19.3.1` + TS `5.9.3` strict + Tailwind `4.3.5` + ESLint + Vitest + Playwright + `.github/workflows/ci.yml` + `/api/healthz` + layout 360px/teclado + manifest/offline. Desplegado y verificado en Vercel (`https://recircular-nu.vercel.app`). |
 | P02 | 1 | Esquema PostgreSQL, PostGIS, `btree_gist` y RLS | `done` | Proyecto aislado `recircular-dev` (`sa-east-1`, Postgres 17) creado; 5 migraciones aplicadas (`01`–`05`); suite `supabase/tests/rls_and_constraints.sql` aprobada en vivo (`ALL_P02_RLS_AND_CONSTRAINT_TESTS_PASSED`); tipos regenerados en `src/types/database.ts`. |
 | P03 | 1 | Auth SSR, perfiles, organizaciones y roles | `done` | `@supabase/ssr` + `src/proxy.ts`, `/ingresar` (login/registro/recuperación), `/auth/callback` (anti-open-redirect), `/auth/signout` (CSRF), `/perfil`, `/admin/organizaciones`, API `/api/v1/me`, `/organizations`, `/organizations/:id/members`, `/invitations/accept`, `/admin/organizations/:id/verify`, migraciones `06`–`07` y tests de roles/CSRF/RPC en vivo. |
-| P04 | 2A | Publicaciones, fotos saneadas (EXIF) y privacidad | `pending` | Depende de P02 y P03. |
+| P04 | 2A | Publicaciones, fotos saneadas (EXIF) y privacidad | `done` | Migración `08` (`listing-photos` privado + RLS Storage + RPCs `create_listing_with_private_location`, `publish_listing`, `cancel_listing`), `sharp` EXIF `.rotate()` + WebP + borrado de crudo, grilla 500 m, `/api/v1/materials`, `/listings`, fotos y reportes, UI `/publicar`, `docs/openapi.yaml` y `docs/SECURITY.md`. |
 | P05 | 2A | Mapa MapLibre y búsqueda espacial pública | `pending` | Depende de P04 y proveedor/estilo de mapas configurable. |
 | P06 | 2A | Composteras, capacidad y cobertura (barrios CABA) | `pending` | Depende de P02, P03 y dataset GeoJSON de barrios/comunas CABA. |
 | P07 | 2A | Motor de matching determinista | `pending` | Depende de P04 y P06. |
@@ -40,10 +40,10 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 |---|---|---|---|---|
 | AC-01 | Usuario inicia/cierra sesión y no accede a datos privados de otros usuarios. | P03 | `verified` | Auth SSR (`@supabase/ssr`, `src/proxy.ts`, `/ingresar`, `/auth/callback`, `/auth/signout`), `/api/v1/me` protegido (`401` anónimo, CSRF `403`), aislamiento RLS entre usuarios probado en vivo en `recircular-dev` y en tests de endpoints `src/app/api/v1/auth-orgs.test.ts`. |
 | AC-02 | Organización no verificada no puede aceptar un retiro operativo de orgánicos ni recibirlo como sitio habilitado. | P03 / P06 | `in_progress` | Gate de verificación implementado y verificado en P02/P03: organizaciones nacen `pending`, autoverificación bloqueada por Zod + RLS + trigger + RPC `admin_verify_organization` (solo `admin` en `platform_roles`), y RLS bloquea `pickup_requests` de organizaciones pendientes en `recircular-dev`. Pendiente endpoints operativos de sitios/retiros en P06–P08. |
-| AC-03 | Vecino publica material permitido con ventana y ubicación; orgánicos mezclados o no admitidos se rechazan o envían a revisión. | P04 | `pending` | — |
-| AC-04 | Consulta pública jamás devuelve dirección, EXIF, coordenada original ni notas privadas. | P02 / P04 / P05 / P07 | `in_progress` | Capa DB/RLS **verificada en vivo** en `recircular-dev`: `anon` y vecinos terceros bloqueados en `listing_private_locations` y `compost_site_private_locations`, `private.snap_to_public_grid(500m)` verificado. Pendiente capa API/EXIF/mapa en P04–P05. |
+| AC-03 | Vecino publica material permitido con ventana y ubicación; orgánicos mezclados o no admitidos se rechazan o envían a revisión. | P04 | `verified` | Validado en Zod, `POST /api/v1/listings`, RPC `create_listing_with_private_location` y trigger SQL `enforce_listing_material_rules` (pruebas en `src/app/api/v1/listings.test.ts` y live SQL en `recircular-dev`). |
+| AC-04 | Consulta pública jamás devuelve dirección, EXIF, coordenada original ni notas privadas. | P02 / P04 / P05 / P07 | `in_progress` | Capas DB/RLS, API `/listings` (DTO sanitizado + grilla 500 m) y saneamiento EXIF verificados en P02 y P04 (`listings.test.ts`, `sanitize-image.test.ts`, live SQL). Pendiente búsqueda espacial `/mapa` en P05 y matching en P07. |
 | AC-05 | Búsqueda por radio y cobertura devuelve casos esperados, incluidos bordes; filtros y paginación funcionan. | P05 / P06 / P07 | `pending` | — |
-| AC-06 | Foto falsa por extensión, sobredimensionada o de otro usuario es rechazada; objeto listo no contiene EXIF. | P04 | `pending` | — |
+| AC-06 | Foto falsa por extensión, sobredimensionada o de otro usuario es rechazada; objeto listo no contiene EXIF. | P04 | `verified` | Verificado con `sharp` real en `src/lib/media/sanitize-image.test.ts` (JPEG con EXIF+orientación 6 → WebP sin EXIF/XMP/IPTC, HTML/PDF falsificados y >10 MB rechazados) y `src/app/api/v1/listings.test.ts` (upload ajeno `403`, archivo manipulado `422` con borrado de crudo, saneador no disponible `503` oculto) + bucket privado `listing-photos` verificado en `recircular-dev`. |
 | AC-07 | Sitio sin cupo, fuera de cobertura o material incompatible no aparece como match elegible. | P06 / P07 | `pending` | — |
 | AC-08 | Con dos solicitudes concurrentes para una publicación, solo una reserva activa se confirma. | P08 | `pending` | — |
 | AC-09 | Dos publicaciones reservando el mismo cupo simultáneamente no exceden capacidad. | P08 | `pending` | — |
@@ -64,6 +64,20 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P04: Publicaciones, fotos privadas sin EXIF y privacidad
+- **Qué se realizó:**
+  - Migración `20261228220000_08_storage_and_listings_rpcs.sql` aplicada en `recircular-dev`: bucket privado `listing-photos` (`public = false`, 10 MB, jpeg/png/webp), políticas RLS en `storage.objects` (`raw/{uid}/{listingId}/{photoId}` y `sanitized/{listingId}/{photoId}.webp`), y RPCs transaccionales `create_listing_with_private_location`, `publish_listing` y `cancel_listing`.
+  - Módulos de privacidad y media: `src/lib/geo/public-grid.ts` (grilla determinista 500 m + parser PostGIS), `src/lib/media/sanitize-image.ts` (`sharp@0.35.6`, detección real por magic bytes, orientación EXIF `.rotate()`, re-codificación WebP sin metadatos EXIF/XMP/IPTC) y `src/lib/supabase/storage-admin.ts` (cliente acotado al servidor sin exponer ni loguear URLs firmadas).
+  - Endpoints API v1: `GET /api/v1/materials`, `GET/POST /api/v1/listings`, `GET/PATCH /api/v1/listings/:id`, `POST /api/v1/listings/:id/publish`, `POST /api/v1/listings/:id/cancel`, `POST /api/v1/listings/:id/photos`, `POST /api/v1/listings/:id/photos/:photoId/complete` y `POST /api/v1/listings/:id/report`.
+  - UI accesible de publicación en `/publicar` (`src/features/listings/publish-listing-form.tsx`) con reglas diferenciadas para orgánicos separados en origen vs. objetos en vía pública.
+  - Documentación: `docs/openapi.yaml` y `docs/SECURITY.md`.
+- **Qué se verificó (evidencia real ejecutada):**
+  - Live SQL en `recircular-dev` (`ROLLBACK`): `ALL_P04_LISTINGS_AND_STORAGE_SQL_TESTS_PASSED` (bucket privado `listing-photos`, creación de borrador con grilla 500 m, publicación, rechazo de material prohibido y cancelación).
+  - Tests binarios reales con `sharp` (`src/lib/media/sanitize-image.test.ts`), grilla espacial (`src/lib/geo/public-grid.test.ts`) y API completa (`src/app/api/v1/listings.test.ts`): orgánico prohibido, sin peso, callejero, ventanas inválidas, foto manipulada, upload ajeno, EXIF eliminado, expiración, autor vs. tercero, saneador no disponible y reportes de abuso.
+  - `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` y `npm run test:e2e` aprobados.
+- **Siguientes pasos:**
+  1. Avanzar a **P05 — Mapa y búsqueda espacial** (MapLibre GL JS + búsqueda PostGIS `ST_DWithin` estrictamente sobre `public_location`).
 
 ### 2026-12-28 — P03: Auth SSR, perfiles, organizaciones y roles
 - **Qué se realizó:**

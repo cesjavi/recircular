@@ -2,7 +2,7 @@
 
 Plataforma de recuperación urbana para la Ciudad Autónoma de Buenos Aires (CABA) con prioridad en **orgánicos separados en origen**, trazabilidad de compostaje y articulación voluntaria con cooperativas de recuperadores y sitios receptores verificados.
 
-> **Estado del repositorio:** **Fase 1 (P00–P03) completada** — scaffold Next.js 16 + CI (P01), esquema PostgreSQL/PostGIS/RLS verificado en `recircular-dev` (P02) y Supabase Auth SSR + perfiles + organizaciones + invitaciones + verificación administrativa auditada (P03). Próximo paso: **P04 — Publicaciones, fotos y privacidad** (Fase 2A).
+> **Estado del repositorio:** **Fase 1 (P00–P03) + P04 (Publicaciones, fotos privadas sin EXIF y privacidad) completados.** Próximo paso: **P05 — Mapa y búsqueda espacial** (Fase 2A).
 
 ---
 
@@ -11,6 +11,8 @@ Plataforma de recuperación urbana para la Ciudad Autónoma de Buenos Aires (CAB
 - [Roadmap técnico y prompts secuenciales](docs/ROADMAP.md) (v1.1)
 - [Reglas de ingeniería y operación (AGENTS.md)](AGENTS.md)
 - [Arquitectura técnica](docs/ARCHITECTURE.md)
+- [Contrato API OpenAPI 3.1](docs/openapi.yaml)
+- [Seguridad y privacidad por diseño](docs/SECURITY.md)
 - [Registro de progreso y criterios AC-01 a AC-22](docs/PROGRESS.md)
 - [ADR-0001: Stack tecnológico, entornos y límites del MVP](docs/adr/0001-stack.md)
 - [ADR-0002: Flujo trilateral de retiros, reconciliación de cupos y cobertura MVP](docs/adr/0002-pickup-flow-and-capacity.md)

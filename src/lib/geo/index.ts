@@ -1,5 +1,7 @@
-/**
- * Helpers espaciales (grilla pública determinista de 500 m, validación WGS84
- * lon/lat y adaptador de geocodificación) — implementación completa en P04–P05.
- */
-export const PUBLIC_GRID_DEFAULT_METERS = 500;
+export {
+  isValidWgs84Coordinate,
+  parsePostgisPoint,
+  PUBLIC_GRID_DEFAULT_METERS,
+  snapToPublicGrid,
+  type LatLon,
+} from "./public-grid";

@@ -1,0 +1,315 @@
+openapi: 3.1.0
+info:
+  title: ReCircular API v1
+  version: 0.4.0
+  description: >
+    Contrato REST JSON de ReCircular (piloto CABA de orgánicos separados en origen).
+    Todas las mutaciones autenticadas por cookie validan Origin/Referer (CSRF).
+    Las respuestas públicas devuelven DTOs sanitizados sin domicilios exactos ni notas privadas.
+servers:
+  - url: http://localhost:3000
+    description: Desarrollo local
+  - url: https://recircular-nu.vercel.app
+    description: Preview / despliegue Vercel
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId: { type: string }
+    MaterialDto:
+      type: object
+      required: [id, code, stream, label, riskLevel, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        stream: { type: string, enum: [organic, dry, reuse] }
+        label: { type: string }
+        description: { type: [string, "null"] }
+        riskLevel: { type: string, enum: [low, medium, prohibited] }
+        enabled: { type: boolean }
+    OrganizationPublicDto:
+      type: object
+      required: [id, name, type, verificationStatus, contactPublic, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { type: string, enum: [cooperative, business, condo, compost_operator, community] }
+        verificationStatus: { type: string, enum: [pending, verified, rejected, suspended] }
+        verifiedAt: { type: [string, "null"], format: date-time }
+        contactPublic: { type: object }
+        createdAt: { type: string, format: date-time }
+    ListingPublicDto:
+      type: object
+      required: [id, materialCode, materialLabel, stream, title, sourceType, status, availableFrom, availableTo, expiresAt, photos, isAuthor, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        materialCode: { type: string }
+        materialLabel: { type: string }
+        stream: { type: string, enum: [organic, dry, reuse] }
+        title: { type: string }
+        description: { type: [string, "null"] }
+        estimatedKg: { type: [number, "null"] }
+        units: { type: [integer, "null"] }
+        sourceType: { type: string, enum: [source_separated, commercial, household, street_report] }
+        status: { type: string, enum: [draft, published, reserved, closed, cancelled, expired, hidden] }
+        publicLocation:
+          type: [object, "null"]
+          properties:
+            lat: { type: number }
+            lon: { type: number }
+            gridMeters: { type: integer, example: 500 }
+        availableFrom: { type: string, format: date-time }
+        availableTo: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        photos:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              moderationStatus: { type: string, enum: [pending_sanitization, ready, rejected, hidden] }
+              mime: { type: string }
+              width: { type: [integer, "null"] }
+              height: { type: [integer, "null"] }
+        isAuthor: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+paths:
+  /api/healthz:
+    get:
+      summary: Chequeo de salud sin secretos ni caché
+      responses:
+        "200": { description: Servicio operativo }
+  /api/v1/materials:
+    get:
+      summary: Catálogo de materiales habilitados
+      parameters:
+        - name: stream
+          in: query
+          schema: { type: string, enum: [organic, dry, reuse] }
+      responses:
+        "200": { description: Lista de materiales habilitados }
+  /api/v1/me:
+    get:
+      summary: Perfil propio, preferencias, roles de plataforma y membresías
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Perfil propio }
+        "401": { description: No autenticado }
+    patch:
+      summary: Actualizar perfil propio y preferencias
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Perfil actualizado }
+        "403": { description: Error CSRF u origen inválido }
+  /api/v1/organizations:
+    get:
+      summary: Organizaciones visibles (público: solo verificadas)
+      responses:
+        "200": { description: Lista sanitizada }
+    post:
+      summary: Solicitar alta de organización (siempre nace pending)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Organización creada en estado pending }
+  /api/v1/organizations/{id}:
+    get:
+      summary: Detalle sanitizado de organización
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Organización visible }
+        "404": { description: No encontrada }
+    patch:
+      summary: Editar datos no privilegiados de organización (solo owner)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Actualizada }
+        "403": { description: Sin permisos }
+  /api/v1/organizations/{id}/members:
+    get:
+      summary: Listar miembros e invitaciones (owner, dispatcher, moderador o admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Miembros e invitaciones }
+    post:
+      summary: Emitir invitación por email con token de un solo uso (solo owner)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Invitación emitida }
+  /api/v1/organizations/invitations/accept:
+    post:
+      summary: Aceptar invitación validando coincidencia de correo vía RPC
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Membresía activada }
+  /api/v1/organizations/{id}/members/{userId}:
+    patch:
+      summary: Modificar rol o estado de un miembro (solo owner/admin; protege último owner)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Membresía actualizada }
+  /api/v1/admin/organizations:
+    get:
+      summary: Listado administrativo de organizaciones (moderador/admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Organizaciones }
+  /api/v1/admin/organizations/{id}/verify:
+    post:
+      summary: Verificación administrativa auditada vía RPC (solo admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Estado de verificación actualizado }
+  /api/v1/listings:
+    get:
+      summary: Listado público sanitizado de publicaciones vigentes (sin datos privados)
+      parameters:
+        - name: stream
+          in: query
+          schema: { type: string, enum: [organic, dry, reuse] }
+        - name: material
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: cursor
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200": { description: Publicaciones sanitizadas }
+    post:
+      summary: Crear borrador con derivación de grilla 500 m y ubicación privada separada
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Borrador creado (respuesta sanitizada) }
+        "422": { description: Material prohibido o regla de orgánicos incumplida }
+  /api/v1/listings/{id}:
+    get:
+      summary: Detalle sanitizado de publicación
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Detalle sanitizado }
+        "404": { description: Inexistente o vencida }
+    patch:
+      summary: Editar publicación propia en estado draft o published
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Actualizada }
+  /api/v1/listings/{id}/publish:
+    post:
+      summary: Publicar borrador validando vigencia y reglas de material
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Publicada }
+  /api/v1/listings/{id}/cancel:
+    post:
+      summary: Cancelar publicación en estado draft o published
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Cancelada }
+  /api/v1/listings/{id}/photos:
+    post:
+      summary: Iniciar carga privada de fotografía (máx. 5 por publicación, 10 MB)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: URL firmada acotada a raw/{userId}/{listingId}/{photoId} }
+  /api/v1/listings/{id}/photos/{photoId}/complete:
+    post:
+      summary: Validar magic bytes, re-codificar WebP sin EXIF y borrar archivo crudo antes de marcar ready
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: photoId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Foto saneada y lista }
+        "422": { description: Archivo manipulado o inválido (crudo eliminado, marcado rejected) }
+        "503": { description: Saneador no disponible (foto permanece pending_sanitization oculta) }
+  /api/v1/listings/{id}/report:
+    post:
+      summary: Reportar abuso, contaminación, ubicación inválida o material ya retirado
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Reporte registrado }

@@ -1,103 +1,97 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PublishListingForm } from "@/features/listings/publish-listing-form";
+import { getRequestAuthContext } from "@/lib/http/auth";
+import { toMaterialDto } from "@/lib/http/listing-mappers";
+import type { MaterialDto } from "@/lib/validation/listings";
 
 export const metadata: Metadata = {
   title: "Publicar",
   description:
-    "Publicación de orgánicos separados en origen en CABA con control de privacidad y reglas de higiene.",
+    "Publicación de orgánicos separados en origen en CABA con control de privacidad, grilla de 500 m y reglas de higiene.",
 };
 
-const CIRCUITS = [
+export const dynamic = "force-dynamic";
+
+const FALLBACK_MATERIALS: MaterialDto[] = [
   {
-    name: "Orgánicos separados en origen",
-    badge: "Prioritario · Piloto CABA",
-    description:
-      "Restos vegetales limpios, borra de café, yerba y hojas secas con peso estimado y ventana de retiro.",
-    primary: true,
+    id: "fallback-coffee",
+    code: "coffee_grounds",
+    stream: "organic",
+    label: "Borra de café",
+    description: "Borra de café separada en origen.",
+    riskLevel: "low",
+    enabled: true,
   },
   {
-    name: "Reciclables secos",
-    badge: "Post-piloto orgánico",
-    description:
-      "Papel, cartón, plástico, vidrio y metales limpios y secos según aceptación de organizaciones receptoras.",
-    primary: false,
+    id: "fallback-veg",
+    code: "vegetable_scraps",
+    stream: "organic",
+    label: "Restos vegetales crudos",
+    description: "Restos limpios de frutas y verduras.",
+    riskLevel: "low",
+    enabled: true,
   },
   {
-    name: "Reutilización de objetos",
-    badge: "Post-piloto · Sin garantía de retiro",
-    description:
-      "Reporte con vencimiento corto y advertencias de seguridad; prohibidos materiales peligrosos o datos personales visibles.",
-    primary: false,
+    id: "fallback-yerba",
+    code: "yerba_mate",
+    stream: "organic",
+    label: "Yerba mate usada",
+    description: "Yerba mate escurrida y limpia.",
+    riskLevel: "low",
+    enabled: true,
   },
 ];
 
-export default function PublishPage() {
+export default async function PublishPage() {
+  const ctx = await getRequestAuthContext();
+  let materials: MaterialDto[] = FALLBACK_MATERIALS;
+
+  if (ctx) {
+    const { data } = await ctx.supabase
+      .from("materials")
+      .select("id, code, stream, label, description, risk_level, enabled")
+      .eq("enabled", true)
+      .order("stream", { ascending: true })
+      .order("label", { ascending: true });
+
+    if (data && data.length > 0) {
+      materials = data.map(toMaterialDto);
+    }
+  }
+
+  const isAuthenticated = Boolean(ctx?.user);
+
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Publicar material</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Publicar material
+        </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
-          Publicá materiales recuperables separados en origen. La dirección exacta y las notas de
-          retiro se guardan de forma privada y solo se comparten con quienes intervienen en un
-          retiro autorizado.
+          Creá un borrador y publicalo cuando esté listo. El servidor deriva una ubicación pública
+          en grilla de 500 m y resguarda tu dirección exacta y notas privadas bajo RLS.
         </p>
       </header>
 
-      <section
-        aria-labelledby="circuits-heading"
-        className="grid gap-4 md:grid-cols-3"
-      >
-        <h2 id="circuits-heading" className="sr-only">
-          Circuitos de publicación
-        </h2>
-        {CIRCUITS.map((circuit) => (
-          <article
-            key={circuit.name}
-            className={`rounded-2xl border p-5 ${
-              circuit.primary
-                ? "border-[var(--color-compost)] bg-[var(--color-surface)]"
-                : "border-[var(--color-border-subtle)] bg-[var(--color-surface)]/80"
-            }`}
+      {!isAuthenticated ? (
+        <aside className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4 text-sm">
+          <p className="text-[var(--color-ink-muted)]">
+            Iniciá sesión para guardar borradores, adjuntar fotos sin EXIF y publicar materiales.
+          </p>
+          <Link
+            href="/ingresar"
+            className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-compost-hover)]"
           >
-            <span
-              className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                circuit.primary
-                  ? "bg-[var(--color-sage-soft)] text-[var(--color-compost)]"
-                  : "bg-[var(--color-surface-soft)] text-[var(--color-ink-muted)]"
-              }`}
-            >
-              {circuit.badge}
-            </span>
-            <h3 className="mt-3 text-base font-bold text-[var(--color-ink)]">{circuit.name}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-              {circuit.description}
-            </p>
-          </article>
-        ))}
-      </section>
+            Ingresar o crear cuenta
+          </Link>
+        </aside>
+      ) : null}
 
-      <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 sm:p-6">
-        <h2 className="text-lg font-bold">Formulario habilitado en P03–P04</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
-          Para crear borradores, subir fotos privadas sin metadatos EXIF y derivar la ubicación
-          pública en servidor primero se conectarán el esquema Supabase/PostGIS (P02), la sesión
-          autenticada (P03) y el catálogo de materiales (P04).
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Link
-            href="/perfil"
-            className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-compost-hover)]"
-          >
-            Revisar roles y acceso
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
-          >
-            Ver reglas de orgánicos
-          </Link>
-        </div>
-      </section>
+      <PublishListingForm
+        materials={materials}
+        isAuthenticated={isAuthenticated}
+      />
     </div>
   );
 }
