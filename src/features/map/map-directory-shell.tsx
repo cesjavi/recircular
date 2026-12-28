@@ -340,6 +340,7 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
         {viewMode === "map" ? (
           <MapLibreCanvas
             center={center}
+            radiusM={radiusM}
             items={items}
             selectedId={selectedId}
             onSelect={setSelectedId}

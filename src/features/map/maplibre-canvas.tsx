@@ -3,21 +3,49 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { CABA_BARRIO_POLYGONS } from "@/lib/geo/caba-barrios";
 import type { LatLon } from "@/lib/geo/public-grid";
 import type { ListingPublicDto } from "@/lib/validation/listings";
 
 interface MapLibreCanvasProps {
   center: LatLon;
+  radiusM?: number;
   items: ListingPublicDto[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   styleUrl?: string;
 }
 
+export const DEFAULT_OPENFREEMAP_STYLE_URL =
+  "https://tiles.openfreemap.org/styles/liberty";
+
+function buildBarriosFallbackGeoJson() {
+  return {
+    type: "FeatureCollection" as const,
+    features: CABA_BARRIO_POLYGONS.map((barrio) => ({
+      type: "Feature" as const,
+      geometry: {
+        type: "Polygon" as const,
+        coordinates: [barrio.ring],
+      },
+      properties: {
+        id: barrio.id,
+        label: barrio.label,
+        commune: barrio.commune,
+      },
+    })),
+  };
+}
+
 const FALLBACK_LOCAL_STYLE: StyleSpecification = {
   version: 8,
-  name: "ReCircular CABA Local Canvas",
-  sources: {},
+  name: "ReCircular CABA Fallback Canvas",
+  sources: {
+    "caba-barrios": {
+      type: "geojson",
+      data: buildBarriosFallbackGeoJson(),
+    },
+  },
   layers: [
     {
       id: "background",
@@ -26,10 +54,77 @@ const FALLBACK_LOCAL_STYLE: StyleSpecification = {
         "background-color": "#EFECE4",
       },
     },
+    {
+      id: "caba-barrios-fill",
+      type: "fill",
+      source: "caba-barrios",
+      paint: {
+        "fill-color": "#E2E9E1",
+        "fill-opacity": 0.7,
+      },
+    },
+    {
+      id: "caba-barrios-outline",
+      type: "line",
+      source: "caba-barrios",
+      paint: {
+        "line-color": "#7B9988",
+        "line-width": 1.25,
+      },
+    },
   ],
 };
 
-function buildGeoJson(items: ListingPublicDto[]) {
+function buildRadiusCircleGeoJson(center: LatLon, radiusM: number) {
+  const steps = 64;
+  const earthRadiusM = 6_371_000;
+  const latRad = (center.lat * Math.PI) / 180;
+  const dLat = (radiusM / earthRadiusM) * (180 / Math.PI);
+  const dLon = dLat / Math.max(Math.cos(latRad), 0.01);
+
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = (i / steps) * 2 * Math.PI;
+    const lon = center.lon + dLon * Math.cos(angle);
+    const lat = center.lat + dLat * Math.sin(angle);
+    ring.push([Number(lon.toFixed(6)), Number(lat.toFixed(6))]);
+  }
+
+  return {
+    type: "FeatureCollection" as const,
+    features: [
+      {
+        type: "Feature" as const,
+        geometry: {
+          type: "Polygon" as const,
+          coordinates: [ring],
+        },
+        properties: { radiusM },
+      },
+    ],
+  };
+}
+
+function buildCenterPointGeoJson(center: LatLon) {
+  return {
+    type: "FeatureCollection" as const,
+    features: [
+      {
+        type: "Feature" as const,
+        geometry: {
+          type: "Point" as const,
+          coordinates: [center.lon, center.lat],
+        },
+        properties: {},
+      },
+    ],
+  };
+}
+
+function buildListingsGeoJson(
+  items: ListingPublicDto[],
+  selectedId: string | null
+) {
   return {
     type: "FeatureCollection" as const,
     features: items
@@ -45,13 +140,23 @@ function buildGeoJson(items: ListingPublicDto[]) {
           title: item.title,
           stream: item.stream,
           materialLabel: item.materialLabel,
+          selected: item.id === selectedId ? 1 : 0,
         },
       })),
   };
 }
 
+function zoomForRadius(radiusM: number): number {
+  if (radiusM <= 500) return 14.4;
+  if (radiusM <= 1000) return 13.5;
+  if (radiusM <= 3000) return 12.2;
+  if (radiusM <= 5000) return 11.4;
+  return 10.6;
+}
+
 export function MapLibreCanvas({
   center,
+  radiusM = 3000,
   items,
   selectedId,
   onSelect,
@@ -59,13 +164,208 @@ export function MapLibreCanvas({
 }: MapLibreCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const latestDataRef = useRef({ center, radiusM, items, selectedId });
+
+  useEffect(() => {
+    latestDataRef.current = { center, radiusM, items, selectedId };
+  }, [center, radiusM, items, selectedId]);
+
   const [mapError, setMapError] = useState<string | null>(null);
+  const [usingFallback, setUsingFallback] = useState(false);
+
+  const effectiveStyleUrl = styleUrl || DEFAULT_OPENFREEMAP_STYLE_URL;
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     let cancelled = false;
+    let fallbackTriggered = false;
+    let interactiveBound = false;
+
+    const attachOverlayLayers = (map: MapLibreMap) => {
+      if (cancelled) return;
+      const {
+        center: curCenter,
+        radiusM: curRadius,
+        items: curItems,
+        selectedId: curSelectedId,
+      } = latestDataRef.current;
+
+      if (!map.getSource("search-radius")) {
+        map.addSource("search-radius", {
+          type: "geojson",
+          data: buildRadiusCircleGeoJson(curCenter, curRadius),
+        });
+      }
+
+      if (!map.getLayer("search-radius-fill")) {
+        map.addLayer({
+          id: "search-radius-fill",
+          type: "fill",
+          source: "search-radius",
+          paint: {
+            "fill-color": "#255C43",
+            "fill-opacity": 0.08,
+          },
+        });
+      }
+
+      if (!map.getLayer("search-radius-line")) {
+        map.addLayer({
+          id: "search-radius-line",
+          type: "line",
+          source: "search-radius",
+          paint: {
+            "line-color": "#255C43",
+            "line-width": 1.75,
+            "line-dasharray": [3, 2],
+            "line-opacity": 0.7,
+          },
+        });
+      }
+
+      if (!map.getSource("search-center")) {
+        map.addSource("search-center", {
+          type: "geojson",
+          data: buildCenterPointGeoJson(curCenter),
+        });
+      }
+
+      if (!map.getLayer("search-center-dot")) {
+        map.addLayer({
+          id: "search-center-dot",
+          type: "circle",
+          source: "search-center",
+          paint: {
+            "circle-color": "#255C43",
+            "circle-radius": 6,
+            "circle-stroke-width": 2.5,
+            "circle-stroke-color": "#FFFFFF",
+          },
+        });
+      }
+
+      if (!map.getSource("listings")) {
+        map.addSource("listings", {
+          type: "geojson",
+          data: buildListingsGeoJson(curItems, curSelectedId),
+          cluster: true,
+          clusterMaxZoom: 14,
+          clusterRadius: 48,
+        });
+      }
+
+      if (!map.getLayer("clusters")) {
+        map.addLayer({
+          id: "clusters",
+          type: "circle",
+          source: "listings",
+          filter: ["has", "point_count"],
+          paint: {
+            "circle-color": "#255C43",
+            "circle-radius": [
+              "step",
+              ["get", "point_count"],
+              18,
+              10,
+              22,
+              30,
+              28,
+            ],
+            "circle-stroke-width": 2,
+            "circle-stroke-color": "#FAF7F2",
+          },
+        });
+      }
+
+      if (!map.getLayer("cluster-count")) {
+        map.addLayer({
+          id: "cluster-count",
+          type: "symbol",
+          source: "listings",
+          filter: ["has", "point_count"],
+          layout: {
+            "text-field": ["get", "point_count_abbreviated"],
+            "text-size": 12,
+          },
+          paint: {
+            "text-color": "#FFFFFF",
+          },
+        });
+      }
+
+      if (!map.getLayer("unclustered-point")) {
+        map.addLayer({
+          id: "unclustered-point",
+          type: "circle",
+          source: "listings",
+          filter: ["!", ["has", "point_count"]],
+          paint: {
+            "circle-color": [
+              "match",
+              ["get", "stream"],
+              "organic",
+              "#255C43",
+              "dry",
+              "#3B6E8C",
+              "#A94E30",
+            ],
+            "circle-radius": ["case", ["==", ["get", "selected"], 1], 12, 9],
+            "circle-stroke-width": 2.5,
+            "circle-stroke-color": "#FFFFFF",
+          },
+        });
+      }
+
+      if (!interactiveBound) {
+        interactiveBound = true;
+
+        map.on("click", "clusters", async (e) => {
+          const features = map.queryRenderedFeatures(e.point, {
+            layers: ["clusters"],
+          });
+          const clusterId = features[0]?.properties?.cluster_id as
+            | number
+            | undefined;
+          const source = map.getSource("listings") as
+            | {
+                getClusterExpansionZoom?: (id: number) => Promise<number>;
+              }
+            | undefined;
+          if (clusterId === undefined || !source?.getClusterExpansionZoom) {
+            return;
+          }
+          const zoom = await source.getClusterExpansionZoom(clusterId);
+          const coords = (
+            features[0]?.geometry as { coordinates?: [number, number] }
+          )?.coordinates;
+          if (coords) {
+            map.easeTo({ center: coords, zoom });
+          }
+        });
+
+        map.on("click", "unclustered-point", (e) => {
+          const id = e.features?.[0]?.properties?.id as string | undefined;
+          if (id) {
+            onSelect(id);
+          }
+        });
+
+        map.on("mouseenter", "clusters", () => {
+          map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", "clusters", () => {
+          map.getCanvas().style.cursor = "";
+        });
+        map.on("mouseenter", "unclustered-point", () => {
+          map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", "unclustered-point", () => {
+          map.getCanvas().style.cursor = "";
+        });
+      }
+    };
 
     const initMap = async () => {
       try {
@@ -74,9 +374,12 @@ export function MapLibreCanvas({
 
         const map = new maplibregl.Map({
           container: containerRef.current,
-          style: styleUrl || FALLBACK_LOCAL_STYLE,
-          center: [center.lon, center.lat],
-          zoom: 12.5,
+          style: effectiveStyleUrl,
+          center: [
+            latestDataRef.current.center.lon,
+            latestDataRef.current.center.lat,
+          ],
+          zoom: zoomForRadius(latestDataRef.current.radiusM),
           attributionControl: false,
         });
 
@@ -86,116 +389,26 @@ export function MapLibreCanvas({
         );
         map.addControl(
           new maplibregl.AttributionControl({
-            compact: false,
+            compact: true,
             customAttribution: styleUrl
               ? "MapLibre GL JS · Proveedor configurado · Grilla pública 500 m"
-              : "MapLibre GL JS · Lienzo local CABA (sin tiles comunitarios) · Grilla pública 500 m",
+              : "MapLibre GL JS · OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors · Grilla 500 m",
           }),
           "bottom-right"
         );
 
-        map.on("load", () => {
-          if (cancelled) return;
-
-          map.addSource("listings", {
-            type: "geojson",
-            data: buildGeoJson(items),
-            cluster: true,
-            clusterMaxZoom: 14,
-            clusterRadius: 48,
-          });
-
-          map.addLayer({
-            id: "clusters",
-            type: "circle",
-            source: "listings",
-            filter: ["has", "point_count"],
-            paint: {
-              "circle-color": "#255C43",
-              "circle-radius": [
-                "step",
-                ["get", "point_count"],
-                18,
-                10,
-                22,
-                30,
-                28,
-              ],
-              "circle-stroke-width": 2,
-              "circle-stroke-color": "#FAF7F2",
-            },
-          });
-
-          map.addLayer({
-            id: "cluster-count",
-            type: "symbol",
-            source: "listings",
-            filter: ["has", "point_count"],
-            layout: {
-              "text-field": ["get", "point_count_abbreviated"],
-              "text-size": 12,
-            },
-            paint: {
-              "text-color": "#FFFFFF",
-            },
-          });
-
-          map.addLayer({
-            id: "unclustered-point",
-            type: "circle",
-            source: "listings",
-            filter: ["!", ["has", "point_count"]],
-            paint: {
-              "circle-color": [
-                "match",
-                ["get", "stream"],
-                "organic",
-                "#255C43",
-                "dry",
-                "#3B6E8C",
-                "#A94E30",
-              ],
-              "circle-radius": 9,
-              "circle-stroke-width": 2,
-              "circle-stroke-color": "#FFFFFF",
-            },
-          });
-
-          map.on("click", "clusters", async (e) => {
-            const features = map.queryRenderedFeatures(e.point, {
-              layers: ["clusters"],
-            });
-            const clusterId = features[0]?.properties?.cluster_id as
-              | number
-              | undefined;
-            const source = map.getSource("listings") as
-              | {
-                  getClusterExpansionZoom?: (
-                    id: number
-                  ) => Promise<number>;
-                }
-              | undefined;
-            if (clusterId === undefined || !source?.getClusterExpansionZoom) {
-              return;
-            }
-            const zoom = await source.getClusterExpansionZoom(clusterId);
-            const coords = (features[0]?.geometry as { coordinates?: [number, number] })
-              ?.coordinates;
-            if (coords) {
-              map.easeTo({ center: coords, zoom });
-            }
-          });
-
-          map.on("click", "unclustered-point", (e) => {
-            const id = e.features?.[0]?.properties?.id as string | undefined;
-            if (id) {
-              onSelect(id);
-            }
-          });
+        map.on("style.load", () => {
+          attachOverlayLayers(map);
         });
 
         map.on("error", () => {
-          // Mantener interacción disponible incluso si un estilo externo falla.
+          if (!fallbackTriggered && !map.isStyleLoaded()) {
+            fallbackTriggered = true;
+            if (!cancelled) {
+              setUsingFallback(true);
+            }
+            map.setStyle(FALLBACK_LOCAL_STYLE);
+          }
         });
 
         mapRef.current = map;
@@ -215,23 +428,38 @@ export function MapLibreCanvas({
       mapRef.current?.remove();
       mapRef.current = null;
     };
-    // Inicializa una vez por estilo; las actualizaciones de centro/items usan efectos dedicados.
+    // Inicializa una vez por estilo; centro, radio e items se actualizan en efectos dedicados.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [styleUrl]);
+  }, [effectiveStyleUrl]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    map.easeTo({ center: [center.lon, center.lat], duration: 350 });
-  }, [center.lat, center.lon]);
+    map.easeTo({
+      center: [center.lon, center.lat],
+      zoom: zoomForRadius(radiusM),
+      duration: 350,
+    });
+    if (!map.isStyleLoaded()) return;
+
+    const radiusSrc = map.getSource("search-radius") as
+      | { setData?: (data: ReturnType<typeof buildRadiusCircleGeoJson>) => void }
+      | undefined;
+    radiusSrc?.setData?.(buildRadiusCircleGeoJson(center, radiusM));
+
+    const centerSrc = map.getSource("search-center") as
+      | { setData?: (data: ReturnType<typeof buildCenterPointGeoJson>) => void }
+      | undefined;
+    centerSrc?.setData?.(buildCenterPointGeoJson(center));
+  }, [center, radiusM]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
     const source = map.getSource("listings") as
-      | { setData?: (data: ReturnType<typeof buildGeoJson>) => void }
+      | { setData?: (data: ReturnType<typeof buildListingsGeoJson>) => void }
       | undefined;
-    source?.setData?.(buildGeoJson(items));
+    source?.setData?.(buildListingsGeoJson(items, selectedId));
   }, [items, selectedId]);
 
   if (mapError) {
@@ -254,10 +482,12 @@ export function MapLibreCanvas({
       />
       <p className="text-xs text-[var(--color-ink-muted)]">
         Atribución: MapLibre GL JS ·{" "}
-        {styleUrl
-          ? "Estilo de proveedor autorizado configurado."
-          : "Lienzo base local CABA (sin servidores comunitarios gratuitos)."}{" "}
-        Marcadores agrupados sobre grilla pública de 500 m.
+        {usingFallback
+          ? "Lienzo local de barrios de CABA (sin conexión al servidor de mapas)."
+          : styleUrl
+            ? "Estilo de proveedor autorizado configurado."
+            : "OpenFreeMap · © OpenMapTiles · Datos © OpenStreetMap contributors."}{" "}
+        Zona verde: radio aproximado de búsqueda. Marcadores agrupados sobre grilla pública de 500 m.
       </p>
     </div>
   );
