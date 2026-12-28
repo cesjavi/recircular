@@ -30,3 +30,14 @@ Este documento resume los controles implementados en Fases 1 y 2A (P01–P04).
 - **CSRF/Origin:** toda mutación autenticada por cookie verifica `Origin` (o `Referer`) contra el origen permitido (`403 CSRF_ORIGIN_MISMATCH`).
 - **Anti-Open-Redirect:** `/auth/callback` sanitiza el parámetro `next` aceptando únicamente rutas relativas internas.
 - **Errores seguros:** las respuestas HTTP usan `{ error: { code, message, requestId } }` sin exponer detalles SQL ni datos personales.
+
+## 4. Logs redactados, rate limiting y schedulers compatibles (P10)
+
+- **Logs estructurados redactados (`src/lib/observability/logger.ts`):** las claves sensibles (`authorization`, `cookie`, `token`, `secret`, `address`, `pickupNotes`, `exactLocation`, `signedUrl`, emails) se reemplazan por `[REDACTED]` antes de emitirse.
+- **Correo externo con opt-in y sanitización (`src/server/notifications/email-adapter.ts`):** usa `MockEmailProvider` por defecto (sin contratar servicios externos pagos sin aprobación) y `buildSafeOutboxEmail` elimina direcciones, coordenadas, notas y fotos privadas antes de cualquier envío.
+- **Rate limiting persistente (`public.consume_rate_limit`):** ventana fija en PostgreSQL (`public.rate_limit_buckets`) aislada al `auth.uid()` del actor autenticado.
+- **Alternativas de scheduler compatibles para `POST /api/v1/jobs/dispatch` (`Authorization: Bearer <CRON_SECRET>`):**
+  - **Vercel Schedules / Cron Jobs:** configurar según los límites vigentes del plan contratado (sin asumir frecuencias sub-diarias en planes gratuitos sin validar cuotas activas).
+  - **Supabase `pg_cron` + `pg_net`:** ejecutar `public.expire_stale_records()` en PostgreSQL o disparar el webhook autenticado cuando las extensiones estén habilitadas en el plan.
+  - **GitHub Actions `schedule`:** workflow periódico usando `CRON_SECRET` en GitHub Secrets.
+  - **Resiliencia:** las notificaciones in-app se escriben en la misma transacción DB y los vencimientos se evalúan también de forma *lazy* en lecturas y transacciones críticas.

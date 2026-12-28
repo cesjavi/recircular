@@ -1500,6 +1500,28 @@ export type Database = {
         Args: { p_lat: number; p_lon: number; p_organization_id: string }
         Returns: boolean
       }
+      claim_outbox_batch: {
+        Args: { p_batch_size?: number; p_lock_seconds?: number }
+        Returns: {
+          attempts: number
+          created_at: string
+          dedupe_key: string
+          id: string
+          last_error: string | null
+          locked_until: string | null
+          next_attempt_at: string
+          payload: NonNullable<Json>
+          status: Database["public"]["Enums"]["outbox_status"]
+          topic: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "outbox"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       collect_pickup: {
         Args: {
           p_collected_kg: number
@@ -1507,6 +1529,37 @@ export type Database = {
           p_measurement_method: Database["public"]["Enums"]["measurement_method_type"]
           p_payload_hash: string
           p_pickup_id: string
+        }
+        Returns: Json
+      }
+      complete_outbox_item: {
+        Args: { p_error?: string; p_outbox_id: string; p_success: boolean }
+        Returns: {
+          attempts: number
+          created_at: string
+          dedupe_key: string
+          id: string
+          last_error: string | null
+          locked_until: string | null
+          next_attempt_at: string
+          payload: NonNullable<Json>
+          status: Database["public"]["Enums"]["outbox_status"]
+          topic: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "outbox"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      consume_rate_limit: {
+        Args: {
+          p_max_hits: number
+          p_scope: string
+          p_subject?: string
+          p_window_seconds: number
         }
         Returns: Json
       }
@@ -1735,6 +1788,15 @@ export type Database = {
       longtransactionsenabled: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      moderate_abuse_report: {
+        Args: {
+          p_hide_listing?: boolean
+          p_report_id: string
+          p_resolution_notes: string
+          p_status: Database["public"]["Enums"]["abuse_report_status"]
+        }
+        Returns: Json
       }
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
