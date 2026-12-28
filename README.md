@@ -2,7 +2,7 @@
 
 Plataforma de recuperación urbana para la Ciudad Autónoma de Buenos Aires (CABA) con prioridad en **orgánicos separados en origen**, trazabilidad de compostaje y articulación voluntaria con cooperativas de recuperadores y sitios receptores verificados.
 
-> **Estado del repositorio:** **Fase 1 (P00–P03) + P04 (Publicaciones y fotos sin EXIF) + P05 (Mapa MapLibre y búsqueda espacial PostGIS) completados.** Próximo paso: **P06 — Composteras, capacidad y red de cooperativas** (Fase 2A).
+> **Estado del repositorio:** **Fase 1 (P00–P03) + Fase 2A parcial (P04 Publicaciones/EXIF, P05 Mapa/PostGIS, P06 Composteras/Capacidad/Cobertura) completados.** Próximo paso: **P07 — Motor de matching**.
 
 ---
 

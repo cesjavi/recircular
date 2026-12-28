@@ -1346,6 +1346,34 @@ export type Database = {
             }
             Returns: string
           }
+      admin_verify_compost_site: {
+        Args: {
+          p_reason: string
+          p_site_id: string
+          p_status: Database["public"]["Enums"]["verification_status"]
+        }
+        Returns: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          operating_hours: NonNullable<Json>
+          org_id: string
+          public_location: unknown
+          restrictions: string | null
+          timezone: string
+          updated_at: string
+          verification_status: Database["public"]["Enums"]["verification_status"]
+          verified_at: string | null
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "compost_sites"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       admin_verify_organization: {
         Args: {
           p_organization_id: string
@@ -1397,6 +1425,36 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      check_point_in_org_coverage: {
+        Args: { p_lat: number; p_lon: number; p_organization_id: string }
+        Returns: boolean
+      }
+      create_compost_site_with_private_location: {
+        Args: {
+          p_access_instructions?: string
+          p_address: string
+          p_lat: number
+          p_lon: number
+          p_name: string
+          p_operating_hours?: Json
+          p_org_id: string
+          p_restrictions?: string
+          p_timezone?: string
+        }
+        Returns: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          operating_hours: Json
+          org_id: string
+          public_lat: number
+          public_lon: number
+          restrictions: string
+          timezone: string
+          verification_status: Database["public"]["Enums"]["verification_status"]
+        }[]
       }
       create_listing_with_private_location: {
         Args: {
@@ -2301,6 +2359,31 @@ export type Database = {
         Returns: unknown
       }
       unlockrows: { Args: { "": string }; Returns: number }
+      update_capacity_slot_safe: {
+        Args: {
+          p_end_at?: string
+          p_max_kg: number
+          p_slot_id: string
+          p_start_at?: string
+        }
+        Returns: {
+          accepted_kg: number
+          created_at: string
+          end_at: string
+          id: string
+          max_kg: number
+          reserved_kg: number
+          site_id: string
+          start_at: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "site_capacity_slots"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       updategeometrysrid: {
         Args: {
           catalogn_name: string
@@ -2310,6 +2393,17 @@ export type Database = {
           table_name: string
         }
         Returns: string
+      }
+      upsert_organization_coverage: {
+        Args: { p_geojson: Json; p_label: string; p_organization_id: string }
+        Returns: {
+          active: boolean
+          area_km2: number
+          id: string
+          label: string
+          organization_id: string
+          updated_at: string
+        }[]
       }
     }
     Enums: {

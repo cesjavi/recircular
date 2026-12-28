@@ -232,6 +232,12 @@ export function ProfileWorkspace({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/composteras"
+              className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] px-3.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+            >
+              Composteras y cobertura
+            </Link>
             {uiPermissions.canAccessAdminPanel ? (
               <Link
                 href="/admin/organizaciones"

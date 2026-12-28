@@ -1,8 +1,8 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 2A / P05 (Mapa y búsqueda espacial) — Completado  
-**Próximo paso recomendado:** Avanzar a **P06 — Composteras, capacidad y red de cooperativas** (Fase 2A) o subir un Preview actualizado a Vercel para inspeccionar `/ingresar`, `/perfil`, `/publicar` y `/mapa`.
+**Fase actual:** Fase 2A / P06 (Composteras, capacidad y red de cooperativas) — Completado  
+**Próximo paso recomendado:** Avanzar a **P07 — Motor de matching** (`GET /api/v1/listings/:id/matches`) para cerrar Fase 2A.
 
 ---
 
@@ -16,7 +16,7 @@
 | P03 | 1 | Auth SSR, perfiles, organizaciones y roles | `done` | `@supabase/ssr` + `src/proxy.ts`, `/ingresar` (login/registro/recuperación), `/auth/callback` (anti-open-redirect), `/auth/signout` (CSRF), `/perfil`, `/admin/organizaciones`, API `/api/v1/me`, `/organizations`, `/organizations/:id/members`, `/invitations/accept`, `/admin/organizations/:id/verify`, migraciones `06`–`07` y tests de roles/CSRF/RPC en vivo. |
 | P04 | 2A | Publicaciones, fotos saneadas (EXIF) y privacidad | `done` | Migración `08` (`listing-photos` privado + RLS Storage + RPCs `create_listing_with_private_location`, `publish_listing`, `cancel_listing`), `sharp` EXIF `.rotate()` + WebP + borrado de crudo, grilla 500 m, `/api/v1/materials`, `/listings`, fotos y reportes, UI `/publicar`, `docs/openapi.yaml` y `docs/SECURITY.md`. |
 | P05 | 2A | Mapa MapLibre y búsqueda espacial pública | `done` | Migración `09` (`search_public_listings` + índice parcial + `EXPLAIN ANALYZE` con `Index Scan` GiST en 6.18 ms sobre 500 filas), adaptador geocoder CABA (`GET /api/v1/geo/geocode`), `GET /api/v1/listings?lat=&lon=&radiusM=` con cursor estable y distancias en bandas de 100 m, MapLibre GL JS con clustering + atribución visible y lista accesible sin GPS en `/mapa`. |
-| P06 | 2A | Composteras, capacidad y cobertura (barrios CABA) | `pending` | Depende de P02, P03 y dataset GeoJSON de barrios/comunas CABA. |
+| P06 | 2A | Composteras, capacidad y cobertura (barrios CABA) | `done` | Migración `10` (`create_compost_site_with_private_location`, `admin_verify_compost_site`, `upsert_organization_coverage`, `update_capacity_slot_safe` `FOR UPDATE`, `check_point_in_org_coverage` `ST_Covers`), polígonos CABA + GeoJSON validator, API `/compost-sites`, `/material-rules`, `/capacity-slots`, `/organizations/:id/coverage`, `/admin/compost-sites/:id/verify` y UI `/composteras`. |
 | P07 | 2A | Motor de matching determinista | `pending` | Depende de P04 y P06. |
 | P08 | 2B | Reservas, asignaciones, retiros y concurrencia | `pending` | Depende de P07; requiere DB real para tests de concurrencia. |
 | P09 | 2B | Recepción, rechazo y trazabilidad MVP | `pending` | Depende de P08. |
@@ -39,12 +39,12 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 | ID | Criterio | Fase / Prompt | Estado | Evidencia verificada |
 |---|---|---|---|---|
 | AC-01 | Usuario inicia/cierra sesión y no accede a datos privados de otros usuarios. | P03 | `verified` | Auth SSR (`@supabase/ssr`, `src/proxy.ts`, `/ingresar`, `/auth/callback`, `/auth/signout`), `/api/v1/me` protegido (`401` anónimo, CSRF `403`), aislamiento RLS entre usuarios probado en vivo en `recircular-dev` y en tests de endpoints `src/app/api/v1/auth-orgs.test.ts`. |
-| AC-02 | Organización no verificada no puede aceptar un retiro operativo de orgánicos ni recibirlo como sitio habilitado. | P03 / P06 | `in_progress` | Gate de verificación implementado y verificado en P02/P03: organizaciones nacen `pending`, autoverificación bloqueada por Zod + RLS + trigger + RPC `admin_verify_organization` (solo `admin` en `platform_roles`), y RLS bloquea `pickup_requests` de organizaciones pendientes en `recircular-dev`. Pendiente endpoints operativos de sitios/retiros en P06–P08. |
+| AC-02 | Organización no verificada no puede aceptar un retiro operativo de orgánicos ni recibirlo como sitio habilitado. | P03 / P06 | `verified` | Verificado en P02, P03 y P06: organizaciones y composteras nacen `pending`, autoverificación bloqueada (Zod + RLS + trigger + RPC solo `admin`), sitios bajo org pendiente no pueden verificarse ni abrir cupos operativos (`403 SITE_OR_ORG_NOT_VERIFIED`), y `pickup_requests` de org pendiente bloqueado por RLS en `recircular-dev`. |
 | AC-03 | Vecino publica material permitido con ventana y ubicación; orgánicos mezclados o no admitidos se rechazan o envían a revisión. | P04 | `verified` | Validado en Zod, `POST /api/v1/listings`, RPC `create_listing_with_private_location` y trigger SQL `enforce_listing_material_rules` (pruebas en `src/app/api/v1/listings.test.ts` y live SQL en `recircular-dev`). |
 | AC-04 | Consulta pública jamás devuelve dirección, EXIF, coordenada original ni notas privadas. | P02 / P04 / P05 / P07 | `verified` | Verificado en DB/RLS (`recircular-dev`), API `/listings` (búsqueda espacial y `ST_Distance` estrictamente sobre `public_location` con distancias en bandas de 100 m, sin `address`/`pickupNotes`/`preciseLocation`), saneamiento EXIF (`sharp`) y guarda de cero secretos en componentes cliente. |
-| AC-05 | Búsqueda por radio y cobertura devuelve casos esperados, incluidos bordes; filtros y paginación funcionan. | P05 / P06 / P07 | `in_progress` | Búsqueda por radio `ST_DWithin`, filtros `stream`/`material`, expiración, paginación estable por cursor y plan GiST (`EXPLAIN ANALYZE`: 6.18 ms) verificados en vivo en `recircular-dev` (`ALL_P05_SPATIAL_POSTGIS_TESTS_PASSED`) y en `listings-spatial.test.ts`. Pendiente polígonos de cobertura de cooperativas en P06 y matching en P07. |
+| AC-05 | Búsqueda por radio y cobertura devuelve casos esperados, incluidos bordes; filtros y paginación funcionan. | P05 / P06 / P07 | `verified` | Verificado en vivo en `recircular-dev`: búsqueda por radio `ST_DWithin` + cursor estable + `EXPLAIN ANALYZE` GiST (6.18 ms) en P05, y predicado `check_point_in_org_coverage` (`ST_Covers`) validando punto interior, **borde exacto** y exterior sobre `MultiPolygon` en P06 (`ALL_P06_COMPOST_SITES_AND_COVERAGE_SQL_TESTS_PASSED`). |
 | AC-06 | Foto falsa por extensión, sobredimensionada o de otro usuario es rechazada; objeto listo no contiene EXIF. | P04 | `verified` | Verificado con `sharp` real en `src/lib/media/sanitize-image.test.ts` (JPEG con EXIF+orientación 6 → WebP sin EXIF/XMP/IPTC, HTML/PDF falsificados y >10 MB rechazados) y `src/app/api/v1/listings.test.ts` (upload ajeno `403`, archivo manipulado `422` con borrado de crudo, saneador no disponible `503` oculto) + bucket privado `listing-photos` verificado en `recircular-dev`. |
-| AC-07 | Sitio sin cupo, fuera de cobertura o material incompatible no aparece como match elegible. | P06 / P07 | `pending` | — |
+| AC-07 | Sitio sin cupo, fuera de cobertura o material incompatible no aparece como match elegible. | P06 / P07 | `in_progress` | Reglas por material (`site_material_rules`), cupos `availableKg = maxKg - reservedKg - acceptedKg` sin solapamiento y coberturas `MultiPolygon` disponibles y probadas en P06. Pendiente motor `GET /api/v1/listings/:id/matches` en P07. |
 | AC-08 | Con dos solicitudes concurrentes para una publicación, solo una reserva activa se confirma. | P08 | `pending` | — |
 | AC-09 | Dos publicaciones reservando el mismo cupo simultáneamente no exceden capacidad. | P08 | `pending` | — |
 | AC-10 | Repetir mutación con igual clave no duplica retiro/evento; misma clave con payload distinto da 409. | P08 / P09 | `pending` | — |
@@ -64,6 +64,19 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P06: Composteras, capacidad y red de cooperativas + Preview en Vercel
+- **Qué se realizó:**
+  - Migración `20261229000000_10_compost_sites_and_coverage_rpcs.sql` aplicada en `recircular-dev`: `create_compost_site_with_private_location` (grilla 500 m, `pending`), `admin_verify_compost_site` (solo `admin`, exige org verificada, auditoría + notificación), `upsert_organization_coverage` (`MultiPolygon` validado con `ST_IsValid`), `update_capacity_slot_safe` (`FOR UPDATE`, impide reducir `max_kg` bajo `reserved_kg + accepted_kg`) y `check_point_in_org_coverage` (`ST_Covers` con bordes).
+  - Polígonos de referencia de 15 barrios de CABA + validador GeoJSON (`src/lib/geo/caba-barrios.ts`), esquemas Zod y DTOs (`src/lib/validation/compost-sites.ts`).
+  - Endpoints API v1: `GET/POST /api/v1/compost-sites`, `GET/PATCH /api/v1/compost-sites/:id`, `GET/PUT /api/v1/compost-sites/:id/material-rules`, `GET/POST /api/v1/compost-sites/:id/capacity-slots`, `PATCH /api/v1/compost-sites/:id/capacity-slots/:slotId`, `GET/PUT /api/v1/organizations/:id/coverage` y `POST /api/v1/admin/compost-sites/:id/verify`.
+  - Panel y directorio accesible `/composteras` (`src/features/compost/compost-sites-workspace.tsx`, enlazado desde `/perfil`), sin organizaciones reales sin acuerdos.
+  - Configuración de `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`recircular-dev`) en Vercel **Preview** (sin Service Role en cliente ni tocar producción).
+- **Qué se verificó (evidencia real ejecutada):**
+  - Live SQL en `recircular-dev` (`ROLLBACK`): `ALL_P06_COMPOST_SITES_AND_COVERAGE_SQL_TESTS_PASSED` (alta de compostera pendiente, cobertura válida interior/borde/exterior, rechazo de polígono auto-intersectado, aislamiento cruzado, verificación admin y bloqueo de reducción de `max_kg` bajo compromisos).
+  - Tests Vitest (`caba-barrios.test.ts` + `compost-sites.test.ts`) + Playwright (`mobile-360` + `desktop-chromium`) + `lint`, `typecheck` y `build`.
+- **Siguientes pasos:**
+  1. Avanzar a **P07 — Motor de matching** (`GET /api/v1/listings/:id/matches`).
 
 ### 2026-12-28 — P05: Mapa MapLibre y búsqueda espacial pública
 - **Qué se realizó:**

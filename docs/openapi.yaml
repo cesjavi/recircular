@@ -331,3 +331,121 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         "201": { description: Reporte registrado }
+  /api/v1/compost-sites:
+    get:
+      summary: Directorio público sanitizado de composteras verificadas
+      responses:
+        "200": { description: Lista sanitizada }
+    post:
+      summary: Registrar compostera pendiente con ubicación pública en grilla de 500 m
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Compostera creada en estado pending }
+  /api/v1/compost-sites/{id}:
+    get:
+      summary: Detalle sanitizado de compostera
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Detalle público }
+    patch:
+      summary: Editar datos operativos de compostera (owner/operator)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Actualizada }
+  /api/v1/compost-sites/{id}/material-rules:
+    get:
+      summary: Reglas de recepción por material de una compostera
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Reglas vigentes }
+    put:
+      summary: Configurar reglas por material (rechaza habilitar materiales prohibidos)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Reglas actualizadas }
+  /api/v1/compost-sites/{id}/capacity-slots:
+    get:
+      summary: Ventanas de capacidad (maxKg, reservedKg, acceptedKg, availableKg)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Cupos disponibles }
+    post:
+      summary: Crear ventana de capacidad sin solapamientos (solo sitio y org verificados)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Cupo creado }
+        "409": { description: Solapamiento con otra ventana (btree_gist) }
+  /api/v1/compost-sites/{id}/capacity-slots/{slotId}:
+    patch:
+      summary: Ajustar maxKg/ventana de forma segura (FOR UPDATE; no reducir bajo compromisos)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: slotId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Cupo actualizado }
+        "422": { description: maxKg inferior a reservedKg + acceptedKg }
+  /api/v1/organizations/{id}/coverage:
+    get:
+      summary: Cobertura espacial activa de la organización
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Zonas activas }
+    put:
+      summary: Definir cobertura mediante barrios de CABA o GeoJSON validado como MultiPolygon
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Cobertura guardada en PostGIS }
+  /api/v1/admin/compost-sites/{id}/verify:
+    post:
+      summary: Verificación administrativa auditada de compostera (solo admin; exige org verificada)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Estado actualizado con auditoría }
