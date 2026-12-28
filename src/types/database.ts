@@ -1307,6 +1307,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      accept_pickup_request: {
+        Args: {
+          p_idempotency_key: string
+          p_payload_hash: string
+          p_request_id: string
+        }
+        Returns: Json
+      }
       addauth: { Args: { "": string }; Returns: boolean }
       addgeometrycolumn:
         | {
@@ -1398,6 +1406,36 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      assign_pickup_collector: {
+        Args: { p_collector_user_id: string; p_pickup_id: string }
+        Returns: {
+          assigned_org_id: string
+          assigned_user_id: string | null
+          collected_at: string | null
+          collected_kg: number | null
+          created_at: string
+          exception_reason: string | null
+          id: string
+          listing_id: string
+          measurement_method:
+            | Database["public"]["Enums"]["measurement_method_type"]
+            | null
+          request_id: string
+          reserved_kg: number | null
+          scheduled_from: string
+          scheduled_to: string
+          site_id: string | null
+          slot_id: string | null
+          status: Database["public"]["Enums"]["pickup_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "pickups"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       cancel_listing: {
         Args: { p_listing_id: string; p_reason?: string }
         Returns: {
@@ -1425,9 +1463,52 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      cancel_pickup: {
+        Args: {
+          p_idempotency_key: string
+          p_payload_hash: string
+          p_pickup_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
+      cancel_pickup_request: {
+        Args: { p_reason?: string; p_request_id: string }
+        Returns: {
+          created_at: string
+          expires_at: string
+          id: string
+          listing_id: string
+          rejection_reason: string | null
+          requested_by: string
+          requested_kg: number | null
+          requesting_org_id: string
+          reserved_kg: number | null
+          site_id: string | null
+          slot_id: string | null
+          status: Database["public"]["Enums"]["pickup_request_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "pickup_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       check_point_in_org_coverage: {
         Args: { p_lat: number; p_lon: number; p_organization_id: string }
         Returns: boolean
+      }
+      collect_pickup: {
+        Args: {
+          p_collected_kg: number
+          p_idempotency_key: string
+          p_measurement_method: Database["public"]["Enums"]["measurement_method_type"]
+          p_payload_hash: string
+          p_pickup_id: string
+        }
+        Returns: Json
       }
       create_compost_site_with_private_location: {
         Args: {
@@ -1491,6 +1572,18 @@ export type Database = {
           units: number
         }[]
       }
+      create_pickup_request: {
+        Args: {
+          p_idempotency_key: string
+          p_listing_id: string
+          p_payload_hash: string
+          p_requested_kg: number
+          p_requesting_org_id: string
+          p_site_id: string
+          p_slot_id: string
+        }
+        Returns: Json
+      }
       disablelongtransactions: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -1530,6 +1623,7 @@ export type Database = {
         Returns: string
       }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      expire_stale_records: { Args: Record<PropertyKey, never>; Returns: Json }
       geometry: { Args: { "": string }; Returns: unknown }
       geometry_above: {
         Args: { geom1: unknown; geom2: unknown }
@@ -1632,6 +1726,7 @@ export type Database = {
         Args: { p_listing_id: string; p_max_distance_m?: number }
         Returns: Json
       }
+      get_pickup_meeting_point: { Args: { p_pickup_id: string }; Returns: Json }
       gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown }
       longtransactionsenabled: {
         Args: Record<PropertyKey, never>
@@ -1745,6 +1840,39 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      reject_pickup_request: {
+        Args: { p_reason: string; p_request_id: string }
+        Returns: {
+          created_at: string
+          expires_at: string
+          id: string
+          listing_id: string
+          rejection_reason: string | null
+          requested_by: string
+          requested_kg: number | null
+          requesting_org_id: string
+          reserved_kg: number | null
+          site_id: string | null
+          slot_id: string | null
+          status: Database["public"]["Enums"]["pickup_request_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "pickup_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      report_pickup_exception: {
+        Args: {
+          p_idempotency_key: string
+          p_payload_hash: string
+          p_pickup_id: string
+          p_reason: string
+        }
+        Returns: Json
       }
       search_public_listings: {
         Args: {
