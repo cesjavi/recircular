@@ -522,5 +522,75 @@ BEGIN
 END
 $$;
 
+-- ============================================================================
+-- TEST 9: Búsqueda espacial pública PostGIS (P05 / AC-04, AC-05)
+-- ============================================================================
+RESET ROLE;
+
+DO $$
+DECLARE
+  v_u      constant uuid := '90000000-0000-4000-8000-000000000001';
+  v_coffee uuid;
+BEGIN
+  SELECT id INTO v_coffee FROM public.materials WHERE code = 'coffee_grounds';
+
+  INSERT INTO public.listings (id, author_id, material_id, title, estimated_kg, source_type, status, public_location, available_from, available_to, expires_at)
+  VALUES
+    (
+      '94000000-0000-4000-8000-000000000091',
+      v_u,
+      v_coffee,
+      'Borra espacial cercana',
+      5,
+      'source_separated',
+      'published',
+      ST_SetSRID(ST_MakePoint(-58.4450, -34.6190), 4326)::geography(Point, 4326),
+      now(),
+      now() + interval '4 hours',
+      now() + interval '6 hours'
+    ),
+    (
+      '94000000-0000-4000-8000-000000000092',
+      v_u,
+      v_coffee,
+      'Borra espacial lejana',
+      5,
+      'source_separated',
+      'published',
+      ST_SetSRID(ST_MakePoint(-58.3830, -34.6030), 4326)::geography(Point, 4326),
+      now(),
+      now() + interval '4 hours',
+      now() + interval '6 hours'
+    );
+END
+$$;
+
+SET LOCAL ROLE anon;
+
+DO $$
+DECLARE
+  v_row record;
+BEGIN
+  SELECT * INTO v_row
+    FROM public.search_public_listings(-34.6180, -58.4430, 2000, 'organic', 'coffee_grounds', 10, NULL, NULL)
+   LIMIT 1;
+
+  IF v_row.id <> '94000000-0000-4000-8000-000000000091' THEN
+    RAISE EXCEPTION 'FAIL 9a: search_public_listings no devolvió la publicación cercana esperada.';
+  END IF;
+
+  IF (v_row.approx_distance_m % 100) <> 0 THEN
+    RAISE EXCEPTION 'FAIL 9b: approx_distance_m no está redondeado a 100 m.';
+  END IF;
+
+  BEGIN
+    PERFORM * FROM public.search_public_listings(-34.6180, -58.4430, 50000, NULL, NULL, 10, NULL, NULL);
+    RAISE EXCEPTION 'FAIL 9c: Se permitió radio > 10000 m.';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+END
+$$;
+
 RESET ROLE;
 ROLLBACK;

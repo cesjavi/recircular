@@ -192,6 +192,7 @@ export interface ListingPublicDto {
     lon: number;
     gridMeters: number;
   } | null;
+  approxDistanceM?: number | null;
   availableFrom: string;
   availableTo: string;
   expiresAt: string;

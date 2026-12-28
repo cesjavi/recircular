@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isSupabasePublicConfigured, parsePublicEnv } from "./public";
 import { parseServerEnv } from "./server";
@@ -63,5 +65,47 @@ describe("parseServerEnv", () => {
 
     expect(env.CRON_SECRET).toBe("cron-secret-example");
     expect(env.EMAIL_FROM).toBe("no-responder@recircular.example.com");
+  });
+});
+
+describe("aislamiento de secretos en componentes cliente", () => {
+  it("ningún archivo \"use client\" referencia claves administrativas ni de servidor", () => {
+    const srcRoot = path.resolve(import.meta.dirname, "../..");
+    const forbiddenTokens = [
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "MAP_GEOCODER_SERVER_KEY",
+      "CRON_SECRET",
+      "DATABASE_URL",
+      "EMAIL_PROVIDER_API_KEY",
+    ];
+
+    const collectFiles = (dir: string): string[] => {
+      const results: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        const full = path.join(dir, entry);
+        const st = statSync(full);
+        if (st.isDirectory()) {
+          results.push(...collectFiles(full));
+        } else if (/\.(ts|tsx)$/.test(entry) && !entry.endsWith(".test.ts") && !entry.endsWith(".test.tsx")) {
+          results.push(full);
+        }
+      }
+      return results;
+    };
+
+    const clientFiles = collectFiles(srcRoot).filter((file) =>
+      /^["']use client["']/.test(readFileSync(file, "utf8").trimStart())
+    );
+
+    expect(clientFiles.length).toBeGreaterThan(0);
+    for (const file of clientFiles) {
+      const content = readFileSync(file, "utf8");
+      for (const token of forbiddenTokens) {
+        expect(
+          content.includes(token),
+          `Se detectó referencia prohibida a ${token} en componente cliente ${file}`
+        ).toBe(false);
+      }
+    }
   });
 });

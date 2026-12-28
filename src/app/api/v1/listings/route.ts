@@ -1,5 +1,8 @@
 import type { NextRequest } from "next/server";
-import { PUBLIC_GRID_DEFAULT_METERS } from "@/lib/geo/public-grid";
+import {
+  isValidWgs84Coordinate,
+  PUBLIC_GRID_DEFAULT_METERS,
+} from "@/lib/geo/public-grid";
 import { getRequestAuthContext } from "@/lib/http/auth";
 import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import {
@@ -8,6 +11,7 @@ import {
 } from "@/lib/http/listing-mappers";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
+import { uuidSchema } from "@/lib/validation/auth-orgs";
 import {
   createListingSchema,
   type ListingPublicDto,
@@ -17,6 +21,38 @@ import type { MaterialStream } from "@/types";
 export const dynamic = "force-dynamic";
 
 const ALLOWED_STREAMS = new Set<MaterialStream>(["organic", "dry", "reuse"]);
+const MIN_RADIUS_M = 100;
+const MAX_RADIUS_M = 10_000;
+const DEFAULT_RADIUS_M = 3_000;
+
+interface SpatialCursor {
+  d: number;
+  id: string;
+}
+
+function encodeSpatialCursor(cursor: SpatialCursor): string {
+  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+}
+
+function decodeSpatialCursor(raw: string): SpatialCursor | null {
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(raw, "base64url").toString("utf8")
+    ) as { d?: unknown; id?: unknown };
+    if (
+      typeof parsed.d === "number" &&
+      Number.isFinite(parsed.d) &&
+      parsed.d >= 0 &&
+      typeof parsed.id === "string" &&
+      uuidSchema.safeParse(parsed.id).success
+    ) {
+      return { d: parsed.d, id: parsed.id };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(request: NextRequest) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
@@ -36,10 +72,10 @@ export async function GET(request: NextRequest) {
   const materialParam = params.get("material");
   const mineParam = params.get("mine") === "true";
   const cursorParam = params.get("cursor");
-  const limitRaw = Number(params.get("limit") ?? 20);
-  const limit = Number.isFinite(limitRaw)
-    ? Math.min(Math.max(Math.trunc(limitRaw), 1), 100)
-    : 20;
+  const latRaw = params.get("lat");
+  const lonRaw = params.get("lon");
+  const radiusRaw = params.get("radiusM");
+  const limitRaw = params.get("limit");
 
   if (streamParam && !ALLOWED_STREAMS.has(streamParam as MaterialStream)) {
     return jsonError(
@@ -50,18 +86,149 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  if (materialParam && !/^[a-z][a-z0-9_]{2,63}$/.test(materialParam)) {
+    return jsonError(
+      400,
+      "INVALID_MATERIAL",
+      "Código de material inválido.",
+      requestId
+    );
+  }
+
+  const limitNum = limitRaw === null ? 20 : Number(limitRaw);
+  if (!Number.isInteger(limitNum) || limitNum < 1 || limitNum > 100) {
+    return jsonError(
+      400,
+      "INVALID_LIMIT",
+      "El parámetro limit debe ser un entero entre 1 y 100.",
+      requestId
+    );
+  }
+
   if (mineParam && !ctx.user) {
     return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
   }
 
-  // Solo consulta columnas públicas (nunca listing_private_locations) y evalúa vigencia lazy.
+  const hasLat = latRaw !== null && latRaw.trim() !== "";
+  const hasLon = lonRaw !== null && lonRaw.trim() !== "";
+
+  if (hasLat !== hasLon) {
+    return jsonError(
+      400,
+      "INCOMPLETE_COORDINATES",
+      "Debés enviar tanto lat como lon para búsqueda espacial.",
+      requestId
+    );
+  }
+
+  // Modo 1: búsqueda espacial PostGIS estrictamente sobre `public_location`
+  if (hasLat && hasLon && !mineParam) {
+    const lat = Number(latRaw);
+    const lon = Number(lonRaw);
+    if (!isValidWgs84Coordinate(lat, lon)) {
+      return jsonError(
+        400,
+        "INVALID_COORDINATES",
+        "Las coordenadas lat/lon están fuera de rango WGS84.",
+        requestId
+      );
+    }
+
+    const radiusM =
+      radiusRaw === null || radiusRaw.trim() === ""
+        ? DEFAULT_RADIUS_M
+        : Number(radiusRaw);
+    if (!Number.isInteger(radiusM) || radiusM < MIN_RADIUS_M || radiusM > MAX_RADIUS_M) {
+      return jsonError(
+        400,
+        "INVALID_RADIUS",
+        `El radio de búsqueda debe estar entre ${MIN_RADIUS_M} y ${MAX_RADIUS_M} metros.`,
+        requestId
+      );
+    }
+
+    let decodedCursor: SpatialCursor | null = null;
+    if (cursorParam) {
+      decodedCursor = decodeSpatialCursor(cursorParam);
+      if (!decodedCursor) {
+        return jsonError(
+          400,
+          "INVALID_CURSOR",
+          "El cursor de paginación espacial es inválido.",
+          requestId
+        );
+      }
+    }
+
+    const { data, error } = await ctx.supabase.rpc("search_public_listings", {
+      p_lat: lat,
+      p_lon: lon,
+      p_radius_m: radiusM,
+      p_stream: (streamParam as MaterialStream | null) ?? undefined,
+      p_material_code: materialParam ?? undefined,
+      p_limit: limitNum,
+      p_cursor_distance_m: decodedCursor?.d ?? undefined,
+      p_cursor_id: decodedCursor?.id ?? undefined,
+    });
+
+    if (error) {
+      return jsonFromDatabaseError(error, requestId);
+    }
+
+    const rows = data ?? [];
+    const items: ListingPublicDto[] = rows.map((row) => ({
+      id: row.id,
+      materialCode: row.material_code,
+      materialLabel: row.material_label,
+      stream: row.stream,
+      title: row.title,
+      description: row.description,
+      estimatedKg: row.estimated_kg,
+      units: row.units,
+      sourceType: row.source_type,
+      status: row.status,
+      publicLocation: {
+        lat: Number(row.public_lat.toFixed(6)),
+        lon: Number(row.public_lon.toFixed(6)),
+        gridMeters: PUBLIC_GRID_DEFAULT_METERS,
+      },
+      approxDistanceM: row.approx_distance_m,
+      availableFrom: row.available_from,
+      availableTo: row.available_to,
+      expiresAt: row.expires_at,
+      photos: [],
+      isAuthor: Boolean(ctx.user && ctx.user.id === row.author_id),
+      createdAt: row.created_at,
+    }));
+
+    const lastRow = rows.length === limitNum ? rows[rows.length - 1] : undefined;
+    const nextCursor = lastRow
+      ? encodeSpatialCursor({ d: lastRow.cursor_distance_m, id: lastRow.id })
+      : null;
+
+    return jsonOk(
+      {
+        data: items,
+        nextCursor,
+        searchMeta: {
+          radiusM,
+          gridMeters: PUBLIC_GRID_DEFAULT_METERS,
+          distanceApprox: true,
+        },
+      },
+      requestId,
+      200
+    );
+  }
+
+  // Modo 2: listado cronológico sanitizado (público vigente o `mine=true`)
   let query = ctx.supabase
     .from("listings")
     .select(
       "id, author_id, title, description, estimated_kg, units, source_type, status, public_location, available_from, available_to, expires_at, created_at, materials!inner(code, label, stream), listing_photos(id, moderation_status, mime, width, height)"
     )
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(limitNum);
 
   if (mineParam && ctx.user) {
     query = query.eq("author_id", ctx.user.id);
@@ -91,7 +258,7 @@ export async function GET(request: NextRequest) {
     toListingPublicDto(row, ctx.user?.id ?? null)
   );
   const nextCursor =
-    rows.length === limit ? rows[rows.length - 1]?.created_at ?? null : null;
+    rows.length === limitNum ? rows[rows.length - 1]?.created_at ?? null : null;
 
   return jsonOk({ data: items, nextCursor }, requestId, 200);
 }
@@ -142,7 +309,6 @@ export async function POST(request: NextRequest) {
 
   const input = parsed.data;
 
-  // Verificar catálogo de material antes de RPC para mensajes claros de dominio
   const { data: material, error: matErr } = await ctx.supabase
     .from("materials")
     .select("code, stream, risk_level, enabled")
@@ -180,7 +346,6 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Crea borrador + ubicación privada + grilla pública de 500 m en una única transacción SQL.
   const { data, error } = await ctx.supabase.rpc(
     "create_listing_with_private_location",
     {
@@ -210,7 +375,6 @@ export async function POST(request: NextRequest) {
     return jsonError(500, "INTERNAL_ERROR", "No se pudo crear el borrador.", requestId);
   }
 
-  // Respuesta estrictamente sanitizada: nunca devuelve location original, address ni pickupNotes.
   const dto: ListingPublicDto = {
     id: created.id,
     materialCode: created.material_code,

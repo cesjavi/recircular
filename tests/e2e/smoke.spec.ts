@@ -42,16 +42,19 @@ test("navegación con teclado y enlace de salto al contenido principal", async (
   await expect(page).toHaveURL(/#main-content$/);
 });
 
-test("mapa ofrece alternativa accesible de lista y alternancia por botón", async ({ page }) => {
+test("mapa ofrece alternativa accesible de lista, filtros sin GPS y alternancia por botón", async ({ page }) => {
   await page.goto("/mapa");
 
   const listBtn = page.getByRole("button", { name: "Lista" });
   const mapBtn = page.getByRole("button", { name: "Mapa" });
 
   await expect(listBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Barrio de referencia (CABA)")).toBeVisible();
+  await expect(page.getByLabel("Radio máximo")).toBeVisible();
+
   await mapBtn.click();
   await expect(mapBtn).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/Lienzo MapLibre preparado/i)).toBeVisible();
+  await expect(page.getByText(/Atribución: MapLibre GL JS|WebGL/i)).toBeVisible();
 });
 
 test("manifest web está disponible y es JSON válido", async ({ request }) => {

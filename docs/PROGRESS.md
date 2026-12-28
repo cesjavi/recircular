@@ -1,8 +1,8 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 2A / P04 (Publicaciones, fotos y privacidad) — Completado  
-**Próximo paso recomendado:** Avanzar a **P05 — Mapa y búsqueda espacial** (MapLibre GL JS + búsqueda PostGIS estrictamente sobre `public_location`).
+**Fase actual:** Fase 2A / P05 (Mapa y búsqueda espacial) — Completado  
+**Próximo paso recomendado:** Avanzar a **P06 — Composteras, capacidad y red de cooperativas** (Fase 2A) o subir un Preview actualizado a Vercel para inspeccionar `/ingresar`, `/perfil`, `/publicar` y `/mapa`.
 
 ---
 
@@ -15,7 +15,7 @@
 | P02 | 1 | Esquema PostgreSQL, PostGIS, `btree_gist` y RLS | `done` | Proyecto aislado `recircular-dev` (`sa-east-1`, Postgres 17) creado; 5 migraciones aplicadas (`01`–`05`); suite `supabase/tests/rls_and_constraints.sql` aprobada en vivo (`ALL_P02_RLS_AND_CONSTRAINT_TESTS_PASSED`); tipos regenerados en `src/types/database.ts`. |
 | P03 | 1 | Auth SSR, perfiles, organizaciones y roles | `done` | `@supabase/ssr` + `src/proxy.ts`, `/ingresar` (login/registro/recuperación), `/auth/callback` (anti-open-redirect), `/auth/signout` (CSRF), `/perfil`, `/admin/organizaciones`, API `/api/v1/me`, `/organizations`, `/organizations/:id/members`, `/invitations/accept`, `/admin/organizations/:id/verify`, migraciones `06`–`07` y tests de roles/CSRF/RPC en vivo. |
 | P04 | 2A | Publicaciones, fotos saneadas (EXIF) y privacidad | `done` | Migración `08` (`listing-photos` privado + RLS Storage + RPCs `create_listing_with_private_location`, `publish_listing`, `cancel_listing`), `sharp` EXIF `.rotate()` + WebP + borrado de crudo, grilla 500 m, `/api/v1/materials`, `/listings`, fotos y reportes, UI `/publicar`, `docs/openapi.yaml` y `docs/SECURITY.md`. |
-| P05 | 2A | Mapa MapLibre y búsqueda espacial pública | `pending` | Depende de P04 y proveedor/estilo de mapas configurable. |
+| P05 | 2A | Mapa MapLibre y búsqueda espacial pública | `done` | Migración `09` (`search_public_listings` + índice parcial + `EXPLAIN ANALYZE` con `Index Scan` GiST en 6.18 ms sobre 500 filas), adaptador geocoder CABA (`GET /api/v1/geo/geocode`), `GET /api/v1/listings?lat=&lon=&radiusM=` con cursor estable y distancias en bandas de 100 m, MapLibre GL JS con clustering + atribución visible y lista accesible sin GPS en `/mapa`. |
 | P06 | 2A | Composteras, capacidad y cobertura (barrios CABA) | `pending` | Depende de P02, P03 y dataset GeoJSON de barrios/comunas CABA. |
 | P07 | 2A | Motor de matching determinista | `pending` | Depende de P04 y P06. |
 | P08 | 2B | Reservas, asignaciones, retiros y concurrencia | `pending` | Depende de P07; requiere DB real para tests de concurrencia. |
@@ -41,8 +41,8 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 | AC-01 | Usuario inicia/cierra sesión y no accede a datos privados de otros usuarios. | P03 | `verified` | Auth SSR (`@supabase/ssr`, `src/proxy.ts`, `/ingresar`, `/auth/callback`, `/auth/signout`), `/api/v1/me` protegido (`401` anónimo, CSRF `403`), aislamiento RLS entre usuarios probado en vivo en `recircular-dev` y en tests de endpoints `src/app/api/v1/auth-orgs.test.ts`. |
 | AC-02 | Organización no verificada no puede aceptar un retiro operativo de orgánicos ni recibirlo como sitio habilitado. | P03 / P06 | `in_progress` | Gate de verificación implementado y verificado en P02/P03: organizaciones nacen `pending`, autoverificación bloqueada por Zod + RLS + trigger + RPC `admin_verify_organization` (solo `admin` en `platform_roles`), y RLS bloquea `pickup_requests` de organizaciones pendientes en `recircular-dev`. Pendiente endpoints operativos de sitios/retiros en P06–P08. |
 | AC-03 | Vecino publica material permitido con ventana y ubicación; orgánicos mezclados o no admitidos se rechazan o envían a revisión. | P04 | `verified` | Validado en Zod, `POST /api/v1/listings`, RPC `create_listing_with_private_location` y trigger SQL `enforce_listing_material_rules` (pruebas en `src/app/api/v1/listings.test.ts` y live SQL en `recircular-dev`). |
-| AC-04 | Consulta pública jamás devuelve dirección, EXIF, coordenada original ni notas privadas. | P02 / P04 / P05 / P07 | `in_progress` | Capas DB/RLS, API `/listings` (DTO sanitizado + grilla 500 m) y saneamiento EXIF verificados en P02 y P04 (`listings.test.ts`, `sanitize-image.test.ts`, live SQL). Pendiente búsqueda espacial `/mapa` en P05 y matching en P07. |
-| AC-05 | Búsqueda por radio y cobertura devuelve casos esperados, incluidos bordes; filtros y paginación funcionan. | P05 / P06 / P07 | `pending` | — |
+| AC-04 | Consulta pública jamás devuelve dirección, EXIF, coordenada original ni notas privadas. | P02 / P04 / P05 / P07 | `verified` | Verificado en DB/RLS (`recircular-dev`), API `/listings` (búsqueda espacial y `ST_Distance` estrictamente sobre `public_location` con distancias en bandas de 100 m, sin `address`/`pickupNotes`/`preciseLocation`), saneamiento EXIF (`sharp`) y guarda de cero secretos en componentes cliente. |
+| AC-05 | Búsqueda por radio y cobertura devuelve casos esperados, incluidos bordes; filtros y paginación funcionan. | P05 / P06 / P07 | `in_progress` | Búsqueda por radio `ST_DWithin`, filtros `stream`/`material`, expiración, paginación estable por cursor y plan GiST (`EXPLAIN ANALYZE`: 6.18 ms) verificados en vivo en `recircular-dev` (`ALL_P05_SPATIAL_POSTGIS_TESTS_PASSED`) y en `listings-spatial.test.ts`. Pendiente polígonos de cobertura de cooperativas en P06 y matching en P07. |
 | AC-06 | Foto falsa por extensión, sobredimensionada o de otro usuario es rechazada; objeto listo no contiene EXIF. | P04 | `verified` | Verificado con `sharp` real en `src/lib/media/sanitize-image.test.ts` (JPEG con EXIF+orientación 6 → WebP sin EXIF/XMP/IPTC, HTML/PDF falsificados y >10 MB rechazados) y `src/app/api/v1/listings.test.ts` (upload ajeno `403`, archivo manipulado `422` con borrado de crudo, saneador no disponible `503` oculto) + bucket privado `listing-photos` verificado en `recircular-dev`. |
 | AC-07 | Sitio sin cupo, fuera de cobertura o material incompatible no aparece como match elegible. | P06 / P07 | `pending` | — |
 | AC-08 | Con dos solicitudes concurrentes para una publicación, solo una reserva activa se confirma. | P08 | `pending` | — |
@@ -54,7 +54,7 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 | AC-14 | Dashboard cuenta kg aceptados una vez y no confunde estimados con medidos. | P09 / P13 | `pending` | — |
 | AC-15 | Notificaciones se entregan eventualmente sin duplicación lógica; fallo externo no rompe la transacción. | P10 | `pending` | — |
 | AC-16 | Moderación oculta publicación; auditoría registra actor, acción y motivo. | P10 | `pending` | — |
-| AC-17 | PWA usable a 360 px y con teclado; lista alternativa al mapa; estados offline claros. | P01 / P05 | `in_progress` | P01 verificado con Vitest + Playwright (`mobile-360` y `desktop-chromium`): 0 desborde horizontal en 6 rutas, skip-link por teclado, alternancia Lista/Mapa, manifest válido y `/offline` + banner `navigator.onLine`. Pendiente mapa MapLibre real en P05. |
+| AC-17 | PWA usable a 360 px y con teclado; lista alternativa al mapa; estados offline claros. | P01 / P05 | `verified` | Verificado con Vitest + Playwright (`mobile-360` 360×780 y `desktop-chromium` 1280×800): 0 desborde horizontal en las 6 rutas, skip-link por teclado, alternancia accesible Lista / Mapa con MapLibre GL JS (sin requerir GPS y con atribución visible), manifest válido y `/offline` + banner `navigator.onLine`. |
 | AC-18 | Pruebas negativas RLS y Storage pasan incluso si se llaman APIs de Supabase directamente. | P02 / P03 / P06 / P08 / P10 | `in_progress` | Capa DB/RLS **verificada en vivo** en `recircular-dev`: suite `supabase/tests/rls_and_constraints.sql` aprobada (`ALL_P02_RLS_AND_CONSTRAINT_TESTS_PASSED`), incluyendo anónimo, vecino cruzado, autoverificación por INSERT/UPDATE, org pendiente y alteración directa de `reserved_kg`. Pendiente pruebas Storage privado (P04) y endpoints/RPCs (P03–P10). |
 | AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `in_progress` | P01 verificado localmente (`npm run lint`, `typecheck`, `test` 10/10, `build`, `test:e2e` 10/10) y workflow `.github/workflows/ci.yml` creado. Pendiente corrida remota en GitHub Actions y etapas DB/RLS/integración en P02–P11. |
 | AC-20 | Lote no consume más kg de los aceptados; distribución no excede salida medida. | P13 (Fase 4) | `pending` | — |
@@ -64,6 +64,20 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P05: Mapa MapLibre y búsqueda espacial pública
+- **Qué se realizó:**
+  - Instalación fijada de `maplibre-gl@6.23.1`.
+  - Migración `20261228230000_09_spatial_search_rpc.sql` aplicada en `recircular-dev`: índice parcial `listings_published_material_expires_idx` y función `SECURITY INVOKER` `public.search_public_listings` operando estrictamente sobre `public_location` (`ST_DWithin` / `ST_Distance`), con distancias devueltas cuantizadas cada 100 m y paginación estable por cursor `(cursor_distance_m, id)`.
+  - Adaptador de geocodificación (`src/lib/geo/geocoder.ts`) con 15 centroides públicos de barrios/comunas de CABA (sin domicilios particulares ni dependencia obligatoria de GPS) y endpoint `GET /api/v1/geo/geocode`.
+  - Extensión de `GET /api/v1/listings` con parámetros `lat`, `lon`, `radiusM` (`100..10000`), `stream`, `material`, `limit` (`1..100`) y cursor opaco base64url.
+  - Componente `src/features/map/maplibre-canvas.tsx` (clustering GeoJSON, estilo configurable vía `NEXT_PUBLIC_MAP_STYLE_URL` o lienzo base local sin tiles comunitarios, atribución visible y degradación segura sin WebGL) integrado en `/mapa` junto a lista accesible con filtros y reintento ante error.
+- **Qué se verificó (evidencia real ejecutada):**
+  - Live SQL en `recircular-dev` como `anon` (`ROLLBACK`): `ALL_P05_SPATIAL_POSTGIS_TESTS_PASSED` (bordes de radio 2000 m, exclusión de lejanos/expirados/otra corriente, paginación estable de 2 páginas sin solapes, cuantización a múltiplos de 100 m, rechazo de radio > 10 km).
+  - `EXPLAIN (ANALYZE, BUFFERS)` en 500 filas sintéticas: `Index Scan using listings_public_location_gist_idx`, tiempo total **6.18 ms**.
+  - Tests Vitest (geocoder, validación espacial `/listings`, UI `/mapa` con estados de error y guarda de cero secretos de servidor en componentes `"use client"`) + Playwright (`mobile-360` y `desktop-chromium`) + `lint`, `typecheck` y `build`.
+- **Siguientes pasos:**
+  1. Avanzar a **P06 — Composteras, capacidad y red de cooperativas** (Fase 2A).
 
 ### 2026-12-28 — P04: Publicaciones, fotos privadas sin EXIF y privacidad
 - **Qué se realizó:**

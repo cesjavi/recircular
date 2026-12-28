@@ -1685,6 +1685,40 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      search_public_listings: {
+        Args: {
+          p_cursor_distance_m?: number
+          p_cursor_id?: string
+          p_lat: number
+          p_limit?: number
+          p_lon: number
+          p_material_code?: string
+          p_radius_m?: number
+          p_stream?: Database["public"]["Enums"]["material_stream"]
+        }
+        Returns: {
+          approx_distance_m: number
+          author_id: string
+          available_from: string
+          available_to: string
+          created_at: string
+          cursor_distance_m: number
+          description: string
+          estimated_kg: number
+          expires_at: string
+          id: string
+          material_code: string
+          material_label: string
+          public_lat: number
+          public_lon: number
+          ready_photo_count: number
+          source_type: Database["public"]["Enums"]["listing_source_type"]
+          status: Database["public"]["Enums"]["listing_status"]
+          stream: Database["public"]["Enums"]["material_stream"]
+          title: string
+          units: number
+        }[]
+      }
       st_3dclosestpoint: {
         Args: { geom1: unknown; geom2: unknown }
         Returns: unknown
