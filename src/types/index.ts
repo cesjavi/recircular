@@ -1,5 +1,23 @@
-/**
- * Tipos compartidos de dominio. Los tipos generados desde Supabase se
- * incorporarán en P02 (`src/types/database.ts`).
- */
-export type MaterialStream = "organic" | "dry" | "reuse";
+export type {
+  AbuseReportCategory,
+  AbuseReportStatus,
+  Database,
+  InvitationStatus,
+  Json,
+  ListingSourceType,
+  ListingStatus,
+  MaterialRiskLevel,
+  MaterialStream,
+  MeasurementMethodType,
+  MemberStatus,
+  OrganizationMemberRole,
+  OrganizationType,
+  OutboxStatus,
+  PhotoModerationStatus,
+  PickupRequestStatus,
+  PickupStatus,
+  PlatformRoleType,
+  ProfileStatus,
+  ReceptionStatus,
+  VerificationStatus,
+} from "./database";

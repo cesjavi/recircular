@@ -2,7 +2,7 @@
 
 Plataforma de recuperación urbana para la Ciudad Autónoma de Buenos Aires (CABA) con prioridad en **orgánicos separados en origen**, trazabilidad de compostaje y articulación voluntaria con cooperativas de recuperadores y sitios receptores verificados.
 
-> **Estado del repositorio:** **P01 completado** (scaffold Next.js App Router, TypeScript strict, Tailwind CSS, layout responsive accesible 360 px, navegación por teclado, manifest PWA + fallback offline, validación de entorno, `/api/healthz`, Vitest, Playwright y CI en GitHub Actions). Aún sin base de datos ni autenticación (corresponden a P02 y P03).
+> **Estado del repositorio:** **P01 completado y desplegado en Vercel** (`https://recircular-nu.vercel.app`); **P02 (migraciones SQL, PostGIS, `btree_gist`, RLS, seed sintético y suite SQL de tests) escrito y validado estáticamente**, pendiente de ejecución contra un proyecto Supabase de desarrollo aislado (o Docker local).
 
 ---
 
@@ -60,7 +60,8 @@ npm run test:integration  # Tests de integración/RLS/concurrencia (desde P02/P0
 npm run test:e2e          # Tests E2E con Playwright (mobile 360px + desktop)
 npm run build             # Build de producción Next.js
 npm run start             # Servir el build de producción localmente
-npm run db:types          # Generación de tipos Supabase (se habilita en P02)
+npm run db:types          # Regenerar src/types/database.ts desde Supabase (--local o --linked)
+npm run db:test:rls       # Ejecutar supabase/tests/rls_and_constraints.sql contra DATABASE_URL dev
 ```
 
 > Para ejecutar `npm run test:e2e` la primera vez en una máquina nueva, instalar Chromium de Playwright con `npx playwright install chromium` y compilar primero con `npm run build`.
@@ -79,10 +80,13 @@ Recomendada si el equipo cuenta con Docker Desktop o un runtime de contenedores 
 4. Ejecutar pruebas SQL/RLS e integración contra la instancia local.
 
 ### Ruta B — Alternativa sin Docker: proyecto Supabase remoto aislado
-En estaciones sin Docker (como el entorno Windows actual), **no** usar nunca producción ni staging:
+En estaciones sin Docker (como el entorno Windows actual, que sí cuenta con `psql`), **no** usar nunca producción ni staging:
 1. Crear un proyecto Supabase exclusivo para desarrollo/pruebas (`recircular-dev-<persona>` o similar).
-2. Copiar `.env.example` a `.env.local` (ignorado por Git) y completar URL y claves del proyecto de desarrollo aislado. Nunca pegar ni versionar credenciales ni `SUPABASE_SERVICE_ROLE_KEY`.
-3. Aplicar las migraciones de `supabase/migrations/` contra ese proyecto aislado y ejecutar allí las pruebas positivas y negativas de RLS, constraints y concurrencia.
+2. Copiar `.env.example` a `.env.local` (ignorado por Git) y completar `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` y `DATABASE_URL` del proyecto de desarrollo aislado. Nunca pegar ni versionar credenciales.
+3. Aplicar las migraciones de `supabase/migrations/` (`npx supabase link --project-ref <DEV_REF>` y `npx supabase db push`, o con `psql "$DATABASE_URL"` en orden `01` a `04`).
+4. (Opcional en dev) Cargar datos 100% sintéticos con `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed.sql`.
+5. Ejecutar la suite de pruebas RLS, acceso cruzado y constraints: `npm run db:test:rls` (corre dentro de una transacción con `ROLLBACK`).
+6. Regenerar tipos TypeScript con `npm run db:types`.
 
 ---
 

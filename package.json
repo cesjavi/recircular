@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "test:e2e": "playwright test",
-    "db:types": "node -e \"console.error('db:types se habilitará en P02 tras crear el esquema Supabase en supabase/migrations/.'); process.exit(1);\""
+    "db:types": "node scripts/db-types.mjs",
+    "db:test:rls": "node -e \"if(!process.env.DATABASE_URL){console.error('Definí DATABASE_URL (DB de desarrollo aislada) para ejecutar supabase/tests/rls_and_constraints.sql con psql.');process.exit(1);}\" && psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f supabase/tests/rls_and_constraints.sql"
   },
   "dependencies": {
     "next": "16.5.3",
