@@ -2,7 +2,7 @@
 
 Plataforma de recuperación urbana para la Ciudad Autónoma de Buenos Aires (CABA) con prioridad en **orgánicos separados en origen**, trazabilidad de compostaje y articulación voluntaria con cooperativas de recuperadores y sitios receptores verificados.
 
-> **Estado del repositorio:** **P01 completado y desplegado en Vercel** (`https://recircular-nu.vercel.app`) y **P02 completado y verificado en vivo** sobre el proyecto Supabase de desarrollo aislado `recircular-dev` (`sa-east-1`, Postgres 17 + PostGIS + `btree_gist` + RLS + tipos reales generados). Próximo paso: **P03 — Auth, perfiles y organizaciones**.
+> **Estado del repositorio:** **Fase 1 (P00–P03) completada** — scaffold Next.js 16 + CI (P01), esquema PostgreSQL/PostGIS/RLS verificado en `recircular-dev` (P02) y Supabase Auth SSR + perfiles + organizaciones + invitaciones + verificación administrativa auditada (P03). Próximo paso: **P04 — Publicaciones, fotos y privacidad** (Fase 2A).
 
 ---
 
@@ -87,6 +87,18 @@ En estaciones sin Docker (como el entorno Windows actual, que sí cuenta con `ps
 4. (Opcional en dev) Cargar datos 100% sintéticos con `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed.sql`.
 5. Ejecutar la suite de pruebas RLS, acceso cruzado y constraints: `npm run db:test:rls` (corre dentro de una transacción con `ROLLBACK`).
 6. Regenerar tipos TypeScript con `npm run db:types`.
+
+---
+
+## Configuración del proveedor de autenticación (Supabase Auth — sin credenciales)
+
+1. En el dashboard del proyecto Supabase de desarrollo (`Authentication → URL Configuration`):
+   - **Site URL:** `http://localhost:3000` (en preview/staging usar la URL correspondiente del entorno).
+   - **Redirect URLs permitidas:** agregar `http://localhost:3000/auth/callback` y `http://127.0.0.1:3000/auth/callback` (y las URLs de preview autorizadas).
+2. En `Authentication → Providers → Email`:
+   - Habilitar autenticación por correo y contraseña.
+   - No configurar proveedores SMTP externos ni envíos reales de correo hasta aprobación explícita de entorno/piloto; en desarrollo, las invitaciones devuelven un código de un solo uso al propietario (en DB solo se almacena su hash SHA-256).
+3. Para otorgar el primer rol `admin` o `moderator` en un entorno aislado de desarrollo, insertar la fila correspondiente en `public.platform_roles` únicamente mediante consola/SQL privilegiado (nunca desde `user_metadata` ni desde la app).
 
 ---
 

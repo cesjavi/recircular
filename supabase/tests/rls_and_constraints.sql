@@ -370,5 +370,94 @@ BEGIN
 END
 $$;
 
+-- ============================================================================
+-- TEST 7: RPCs auditadas de P03 (verificación admin + aceptación de invitación)
+-- ============================================================================
+RESET ROLE;
+
+DO $$
+DECLARE
+  v_u_invited constant uuid := '90000000-0000-4000-8000-000000000008';
+  v_token_h   constant text := repeat('b', 64);
+  v_prof_cnt  integer;
+BEGIN
+  INSERT INTO auth.users (id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+  VALUES (v_u_invited, 'authenticated', 'authenticated', 't.invited@example.invalid', '{"display_name":"Invitado Test"}', now(), now())
+  ON CONFLICT (id) DO NOTHING;
+
+  SELECT count(*) INTO v_prof_cnt FROM public.profiles WHERE id = v_u_invited;
+  IF v_prof_cnt <> 1 THEN
+    RAISE EXCEPTION 'FAIL 7a: on_auth_user_created no creó el perfil automáticamente.';
+  END IF;
+
+  INSERT INTO public.organization_invitations (
+    organization_id, email, role, token_hash, status, invited_by, expires_at
+  )
+  VALUES (
+    '91000000-0000-4000-8000-000000000001',
+    't.invited@example.invalid',
+    'collector',
+    v_token_h,
+    'pending',
+    '90000000-0000-4000-8000-000000000003',
+    now() + interval '2 days'
+  );
+END
+$$;
+
+SET LOCAL ROLE authenticated;
+
+-- 7b. Owner no puede verificar vía RPC
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000006', true);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.admin_verify_organization('91000000-0000-4000-8000-000000000003', 'verified', 'Autoverificación');
+    RAISE EXCEPTION 'FAIL 7b: Owner pudo invocar admin_verify_organization.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$$;
+
+-- 7c. Admin verifica organización y genera evento de auditoría
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000007', true);
+DO $$
+DECLARE
+  v_org public.organizations;
+BEGIN
+  v_org := public.admin_verify_organization('91000000-0000-4000-8000-000000000003', 'verified', 'Verificación test');
+  IF v_org.verification_status <> 'verified' THEN
+    RAISE EXCEPTION 'FAIL 7c: admin_verify_organization no actualizó el estado.';
+  END IF;
+END
+$$;
+
+-- 7d. Otro usuario no puede aceptar invitación emitida para otro email
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000002', true);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.accept_organization_invitation(repeat('b', 64));
+    RAISE EXCEPTION 'FAIL 7d: Usuario con email distinto pudo aceptar invitación ajena.';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$$;
+
+-- 7e. Usuario invitado con email correcto sí acepta invitación
+SELECT set_config('request.jwt.claim.sub', '90000000-0000-4000-8000-000000000008', true);
+DO $$
+DECLARE
+  v_m public.organization_members;
+BEGIN
+  v_m := public.accept_organization_invitation(repeat('b', 64));
+  IF v_m.role <> 'collector' OR v_m.status <> 'active' THEN
+    RAISE EXCEPTION 'FAIL 7e: accept_organization_invitation no activó la membresía.';
+  END IF;
+END
+$$;
+
 RESET ROLE;
 ROLLBACK;

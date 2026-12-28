@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ProfileWorkspace } from "@/features/organizations/profile-workspace";
+import { getRequestAuthContext } from "@/lib/http/auth";
+import { deriveUiPermissions } from "@/lib/permissions";
+import type { MeDto } from "@/lib/validation/auth-orgs";
 
 export const metadata: Metadata = {
   title: "Perfil y roles",
@@ -7,10 +11,13 @@ export const metadata: Metadata = {
     "Gestión de cuenta, organizaciones verificadas y controles de privacidad en ReCircular.",
 };
 
+export const dynamic = "force-dynamic";
+
 const ROLES = [
   {
     name: "Vecino / Comercio / Consorcio",
-    detail: "Publica orgánicos separados en origen, sigue retiros y consulta puntos aproximados.",
+    detail:
+      "Publica orgánicos separados en origen, sigue retiros y consulta puntos aproximados.",
   },
   {
     name: "Cooperativa y Recuperador",
@@ -24,11 +31,66 @@ const ROLES = [
   },
 ];
 
-export default function ProfilePage() {
+export default async function ProfilePage() {
+  const ctx = await getRequestAuthContext();
+
+  if (ctx?.user) {
+    const [profileRes, prefsRes] = await Promise.all([
+      ctx.supabase
+        .from("profiles")
+        .select("id, display_name, status")
+        .eq("id", ctx.user.id)
+        .maybeSingle(),
+      ctx.supabase
+        .from("profile_preferences")
+        .select("email_notifications_opt_in, preferred_timezone")
+        .eq("user_id", ctx.user.id)
+        .maybeSingle(),
+    ]);
+
+    const initialMe: MeDto = {
+      id: ctx.user.id,
+      email: ctx.user.email,
+      displayName: profileRes.data?.display_name ?? "Usuario ReCircular",
+      status: profileRes.data?.status ?? "active",
+      preferences: {
+        emailNotificationsOptIn:
+          prefsRes.data?.email_notifications_opt_in ?? false,
+        preferredTimezone:
+          prefsRes.data?.preferred_timezone ?? "America/Argentina/Buenos_Aires",
+      },
+      platformRoles: ctx.platformRoles,
+      memberships: ctx.memberships,
+    };
+
+    const uiPermissions = deriveUiPermissions({
+      isAuthenticated: true,
+      platformRoles: ctx.platformRoles,
+      memberships: ctx.memberships,
+    });
+
+    return (
+      <div className="space-y-6">
+        <header className="space-y-2">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Perfil y organizaciones
+          </h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
+            Tus permisos reales se verifican en servidor y mediante políticas RLS en PostgreSQL.
+          </p>
+        </header>
+
+        <ProfileWorkspace initialMe={initialMe} uiPermissions={uiPermissions} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Perfil y organizaciones</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Perfil y organizaciones
+        </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
           La pertenencia a organizaciones y su verificación se controlan siempre en base de datos
           mediante RLS; ningún usuario puede autoasignarse permisos operativos.
@@ -38,8 +100,8 @@ export default function ProfilePage() {
       <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 sm:p-6">
         <h2 className="text-lg font-bold">Sesión no iniciada</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
-          El inicio de sesión con Supabase Auth SSR, las invitaciones por rol y el panel de
-          verificación auditada se implementan en P03.
+          Iniciá sesión o creá una cuenta para administrar tu perfil, solicitar el alta de una
+          organización o aceptar invitaciones por rol.
         </p>
         <div className="mt-4">
           <Link
@@ -61,7 +123,9 @@ export default function ProfilePage() {
               key={role.name}
               className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4"
             >
-              <h3 className="text-base font-semibold text-[var(--color-ink)]">{role.name}</h3>
+              <h3 className="text-base font-semibold text-[var(--color-ink)]">
+                {role.name}
+              </h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
                 {role.detail}
               </p>

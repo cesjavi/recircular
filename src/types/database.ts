@@ -1291,6 +1291,23 @@ export type Database = {
         Returns: unknown
       }
       _st_within: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      accept_organization_invitation: {
+        Args: { p_token_hash: string }
+        Returns: {
+          created_at: string
+          organization_id: string
+          role: Database["public"]["Enums"]["organization_member_role"]
+          status: Database["public"]["Enums"]["member_status"]
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "organization_members"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       addauth: { Args: { "": string }; Returns: boolean }
       addgeometrycolumn:
         | {
@@ -1329,6 +1346,31 @@ export type Database = {
             }
             Returns: string
           }
+      admin_verify_organization: {
+        Args: {
+          p_organization_id: string
+          p_reason?: string
+          p_status: Database["public"]["Enums"]["verification_status"]
+        }
+        Returns: {
+          contact_public: NonNullable<Json>
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          type: Database["public"]["Enums"]["organization_type"]
+          updated_at: string
+          verification_status: Database["public"]["Enums"]["verification_status"]
+          verified_at: string | null
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "organizations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       disablelongtransactions: {
         Args: Record<PropertyKey, never>
         Returns: string

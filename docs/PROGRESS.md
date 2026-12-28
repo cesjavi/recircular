@@ -1,8 +1,8 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 1 / P02 (PostgreSQL, PostGIS y RLS) — Completado y verificado en `recircular-dev`  
-**Próximo paso recomendado:** Avanzar a **P03 — Auth, perfiles y organizaciones** (conectado contra `recircular-dev`).
+**Fase actual:** Fase 1 / P03 (Auth, perfiles y organizaciones) — Completado  
+**Próximo paso recomendado:** Aplicar revisión de cierre de Fase 1 (**P17**) o avanzar a **P04 — Publicaciones, fotos y privacidad** (Fase 2A).
 
 ---
 
@@ -13,7 +13,7 @@
 | P00 | 0–1 | Inicialización, reglas, ADR y documentación base | `done` | Repo Git inicializado en `main`; `ROADMAP.md` refinado a v1.1 y movido a `docs/ROADMAP.md`; creados `AGENTS.md`, `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`, `docs/adr/0001-stack.md`, `docs/adr/0002-pickup-flow-and-capacity.md`, `README.md` y `.gitignore`. |
 | P01 | 1 | Scaffold Next.js, Tailwind, tests y CI | `done` | Next.js `16.5.3` + React `19.3.1` + TS `5.9.3` strict + Tailwind `4.3.5` + ESLint + Vitest + Playwright + `.github/workflows/ci.yml` + `/api/healthz` + layout 360px/teclado + manifest/offline. Desplegado y verificado en Vercel (`https://recircular-nu.vercel.app`). |
 | P02 | 1 | Esquema PostgreSQL, PostGIS, `btree_gist` y RLS | `done` | Proyecto aislado `recircular-dev` (`sa-east-1`, Postgres 17) creado; 5 migraciones aplicadas (`01`–`05`); suite `supabase/tests/rls_and_constraints.sql` aprobada en vivo (`ALL_P02_RLS_AND_CONSTRAINT_TESTS_PASSED`); tipos regenerados en `src/types/database.ts`. |
-| P03 | 1 | Auth SSR, perfiles, organizaciones y roles | `pending` | Depende de P01 y P02. |
+| P03 | 1 | Auth SSR, perfiles, organizaciones y roles | `done` | `@supabase/ssr` + `src/proxy.ts`, `/ingresar` (login/registro/recuperación), `/auth/callback` (anti-open-redirect), `/auth/signout` (CSRF), `/perfil`, `/admin/organizaciones`, API `/api/v1/me`, `/organizations`, `/organizations/:id/members`, `/invitations/accept`, `/admin/organizations/:id/verify`, migraciones `06`–`07` y tests de roles/CSRF/RPC en vivo. |
 | P04 | 2A | Publicaciones, fotos saneadas (EXIF) y privacidad | `pending` | Depende de P02 y P03. |
 | P05 | 2A | Mapa MapLibre y búsqueda espacial pública | `pending` | Depende de P04 y proveedor/estilo de mapas configurable. |
 | P06 | 2A | Composteras, capacidad y cobertura (barrios CABA) | `pending` | Depende de P02, P03 y dataset GeoJSON de barrios/comunas CABA. |
@@ -38,8 +38,8 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 
 | ID | Criterio | Fase / Prompt | Estado | Evidencia verificada |
 |---|---|---|---|---|
-| AC-01 | Usuario inicia/cierra sesión y no accede a datos privados de otros usuarios. | P03 | `pending` | — |
-| AC-02 | Organización no verificada no puede aceptar un retiro operativo de orgánicos ni recibirlo como sitio habilitado. | P03 / P06 | `pending` | — |
+| AC-01 | Usuario inicia/cierra sesión y no accede a datos privados de otros usuarios. | P03 | `verified` | Auth SSR (`@supabase/ssr`, `src/proxy.ts`, `/ingresar`, `/auth/callback`, `/auth/signout`), `/api/v1/me` protegido (`401` anónimo, CSRF `403`), aislamiento RLS entre usuarios probado en vivo en `recircular-dev` y en tests de endpoints `src/app/api/v1/auth-orgs.test.ts`. |
+| AC-02 | Organización no verificada no puede aceptar un retiro operativo de orgánicos ni recibirlo como sitio habilitado. | P03 / P06 | `in_progress` | Gate de verificación implementado y verificado en P02/P03: organizaciones nacen `pending`, autoverificación bloqueada por Zod + RLS + trigger + RPC `admin_verify_organization` (solo `admin` en `platform_roles`), y RLS bloquea `pickup_requests` de organizaciones pendientes en `recircular-dev`. Pendiente endpoints operativos de sitios/retiros en P06–P08. |
 | AC-03 | Vecino publica material permitido con ventana y ubicación; orgánicos mezclados o no admitidos se rechazan o envían a revisión. | P04 | `pending` | — |
 | AC-04 | Consulta pública jamás devuelve dirección, EXIF, coordenada original ni notas privadas. | P02 / P04 / P05 / P07 | `in_progress` | Capa DB/RLS **verificada en vivo** en `recircular-dev`: `anon` y vecinos terceros bloqueados en `listing_private_locations` y `compost_site_private_locations`, `private.snap_to_public_grid(500m)` verificado. Pendiente capa API/EXIF/mapa en P04–P05. |
 | AC-05 | Búsqueda por radio y cobertura devuelve casos esperados, incluidos bordes; filtros y paginación funcionan. | P05 / P06 / P07 | `pending` | — |
@@ -64,6 +64,21 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P03: Auth SSR, perfiles, organizaciones y roles
+- **Qué se realizó:**
+  - Integración de `@supabase/supabase-js` `2.121.0` y `@supabase/ssr` `0.12.7` con clientes SSR/Browser/Bearer (`src/lib/supabase/client.ts`, `server.ts`, `proxy.ts`) y `src/proxy.ts` para refresco seguro de sesión.
+  - Migraciones `20261228210000_06_auth_profile_trigger_and_admin_rpcs.sql` y `20261228211500_07_revoke_anon_rpc_execute.sql` aplicadas en `recircular-dev`: trigger `on_auth_user_created`, RPC `public.admin_verify_organization` (solo `admin`, con auditoría en `events` y notificación in-app al `owner`), RPC `public.accept_organization_invitation` (validación por email real + `token_hash` SHA-256) y revocación explícita de `EXECUTE` a `anon`.
+  - Capa HTTP segura: validación CSRF/Origin (`src/lib/http/csrf.ts`), anti-open-redirect (`safeRedirectPath`), mapeo seguro de errores SQL sin PII (`src/lib/http/responses.ts`), autorización derivada de DB (`src/lib/http/auth.ts`, nunca `user_metadata`), guardas separadas de UI (`src/lib/permissions/index.ts`) y esquemas Zod estrictos + DTOs (`src/lib/validation/auth-orgs.ts`).
+  - Endpoints: `/auth/callback`, `/auth/signout`, `GET/PATCH /api/v1/me`, `GET/POST /api/v1/organizations`, `GET/PATCH /api/v1/organizations/:id`, `GET/POST /api/v1/organizations/:id/members`, `PATCH /api/v1/organizations/:id/members/:userId`, `POST /api/v1/organizations/invitations/accept`, `GET /api/v1/admin/organizations`, `POST /api/v1/admin/organizations/:id/verify`.
+  - UI responsive y accesible en `/ingresar`, `/perfil` y `/admin/organizaciones` (sin emails externos reales configurados).
+- **Qué se verificó (evidencia real ejecutada):**
+  - Tests SQL en vivo sobre `recircular-dev` (`ROLLBACK`): `ALL_P03_AUTH_AND_ORG_RPC_TESTS_PASSED` (auto-creación de perfil, bloqueo de `owner`/`moderator` en `admin_verify_organization`, aprobación de `admin` con evento en `events`, bloqueo de robo de token de invitación por otro email y aceptación válida por email coincidente).
+  - Tests unitarios y de matriz de roles (`src/lib/http/csrf.test.ts`, `src/lib/validation/auth-orgs.test.ts`, `src/app/api/v1/auth-orgs.test.ts`): anónimo, miembro de otra org, propietario, coordinador, operador, moderador, administrador y ataque CSRF.
+  - `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` y `npm run test:e2e` (mobile 360px + desktop) aprobados.
+- **Siguientes pasos:**
+  1. Revisar Fase 1 (P00–P03) con criterio **P17** y/o desplegar preview actualizado en Vercel.
+  2. Avanzar a **P04 — Publicaciones, fotos y privacidad** (Fase 2A).
 
 ### 2026-12-28 — P02: Esquema MVP PostgreSQL, PostGIS, `btree_gist` y RLS (verificado en `recircular-dev`)
 - **Qué se realizó:**
