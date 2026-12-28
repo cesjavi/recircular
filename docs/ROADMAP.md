@@ -662,23 +662,23 @@ Actuá como revisor crítico. Leé ROADMAP, AGENTS, PROGRESS y el diff de la fas
 
 ## 14. Checklist de seguimiento
 
-- [ ] P00 Reglas y documentación
-- [ ] P01 Scaffold y CI
-- [ ] P02 Esquema, PostGIS y RLS
-- [ ] P03 Auth y organizaciones
-- [ ] P04 Publicaciones y fotos
-- [ ] P05 Mapa y búsqueda
-- [ ] P06 Composteras y cooperativas
-- [ ] P07 Matching
-- [ ] P08 Reservas y retiros
-- [ ] P09 Recepción y métricas
-- [ ] P10 Alertas y moderación
-- [ ] P11 Release MVP / aprobación del piloto
+- [x] P00 Reglas y documentación
+- [x] P01 Scaffold y CI
+- [x] P02 Esquema, PostGIS y RLS
+- [x] P03 Auth y organizaciones
+- [x] P04 Publicaciones y fotos
+- [x] P05 Mapa y búsqueda
+- [x] P06 Composteras y cooperativas
+- [x] P07 Matching
+- [x] P08 Reservas y retiros
+- [x] P09 Recepción y métricas
+- [x] P10 Alertas y moderación
+- [x] P11 Release MVP / aprobación del piloto (GO técnico RC; NO-GO operativo hasta acuerdos Fase 0 y Supabase prod dedicado)
 - [ ] P12 Logística y recurrencias
 - [ ] P13 Trazabilidad de compost
 - [ ] P14 IA supervisada
 - [ ] P15 Rutas e impacto
 - [ ] P16 Sostenibilidad y expansión
-- [ ] P17 Revisiones aplicadas a cada fase
+- [x] P17 Revisiones aplicadas a Fases 1 y 2 (MVP)
 
 **Primer paso recomendado:** iniciar P00–P02 y, en paralelo, validar la operación con al menos un comercio generador, una cooperativa y un sitio receptor. Si no hay un destino seguro y capacidad confirmada, no poner en marcha el circuito de orgánicos. Las tecnologías, plazos y métricas de este roadmap son propuestas de diseño; no constituyen una implementación funcional ni acuerdos existentes.

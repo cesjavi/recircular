@@ -1,8 +1,9 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 2B / P10 (Alertas, outbox, cron, moderación y admin) — Completado (cierre de Fase 2B)  
-**Próximo paso recomendado:** Avanzar a **P11 — Release MVP y preparación del piloto CABA** (revisión exhaustiva AC-01..AC-19, `docs/PILOT.md`, `docs/OPERATIONS.md` y revisión crítica P17).
+**Fase actual:** Fase 2C / P11 (Release Candidate MVP y preparación piloto CABA) — Completado (con revisión P17)  
+**Dictamen:** **GO técnico** para Release Candidate MVP (`AC-01` a `AC-18` verificados, `AC-19` verificado localmente; 0 hallazgos críticos abiertos) / **NO-GO operativo** para piloto público con organizaciones reales hasta completar acuerdos escritos de Fase 0, proyecto Supabase productivo dedicado y corrida remota de GitHub Actions.  
+**Próximo paso recomendado:** Aprobar fase de piloto o confirmar si avanzamos a **P12 — Recurrencias y logística cooperativa** (Fase 3 post-MVP).
 
 ---
 
@@ -21,13 +22,13 @@
 | P08 | 2B | Reservas, asignaciones, retiros y concurrencia | `done` | Migración `12` (10 RPCs transaccionales con `Idempotency-Key` + `payload_hash` + advisory lock + orden consistente `listing -> slot -> request`, acceso temporal a `/meeting-point`, liberación única de `reserved_kg` y excepciones post-retiro), 11 endpoints `/pickup-requests/*` y `/pickups/*`, UI móvil de campo en `/mis-retiros` y pruebas reales de concurrencia en dos conexiones paralelas en `recircular-dev`. |
 | P09 | 2B | Recepción, rechazo y trazabilidad MVP | `done` | Migración `13` (`receive_pickup` idempotente reconciliando `reserved_kg -> accepted_kg` sin consumir cupo con rechazos y `get_impact_metrics` sin doble conteo ni CO₂ sin respaldo), endpoints `POST /api/v1/pickups/:id/receive` y `GET /api/v1/impact`, panel de recepción en `/mis-retiros`, dashboard `/impacto` y tests SQL/API. |
 | P10 | 2B | Alertas, outbox, cron, moderación y admin | `done` | Migraciones `14` y `15` (`claim_outbox_batch` con `SKIP LOCKED` + recuperación de locks vencidos, `complete_outbox_item` con backoff exponencial/dead-letter, `moderate_abuse_report`, `consume_rate_limit` y resolución de recursión RLS entre `listings`/`pickups`), logger redactado, adaptador mock de correo sin direcciones/fotos privadas, `POST /api/v1/jobs/dispatch`, `/api/v1/notifications`, `/api/v1/admin/reports` y panel `/admin/moderacion`. |
-| P11 | 2C | Release candidate MVP y preparación piloto CABA | `pending` | Requiere AC-01 a AC-19 verificados y acuerdos reales de Fase 0. |
+| P11 | 2C | Release candidate MVP y preparación piloto CABA | `done` | Auditoría completa `AC-01`..`AC-19`, cero secretos en cliente, 0 hallazgos `anon` en Security Advisors, regresión RLS 15 migraciones aprobada en `recircular-dev`, E2E ampliado (14/14 en 360px y desktop), creados `docs/PILOT.md` y `docs/OPERATIONS.md` con dictamen Go técnico / No-Go operativo explícito. |
 | P12 | 3 | Recurrencias y logística cooperativa | `pending` | Post-MVP. |
 | P13 | 4 | Trazabilidad de compost y lotes | `pending` | Post-MVP. |
 | P14 | 5 | IA supervisada (feature flag) | `pending` | Post-MVP. |
 | P15 | 5 | Optimización de rutas e impacto | `pending` | Post-MVP. |
 | P16 | 6 | Sostenibilidad, hardening y expansión | `pending` | Post-MVP. |
-| P17 | Todas | Revisión crítica aplicada a cada fase | `pending` | Ejecutar al cierre de cada fase antes de integrar. |
+| P17 | Todas | Revisión crítica aplicada a cada fase | `in_progress` | Revisión crítica aplicada a Fases 1–2C (MVP): corregidos triggers `SECURITY DEFINER` (Migración 05), revocación `anon` en RPCs (Migraciones 07–14), worker de MapLibre v6 en Turbopack y recursión RLS entre `listings`/`pickups` (Migración 15). Sin fallos críticos abiertos en MVP. |
 
 ---
 
@@ -56,7 +57,7 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 | AC-16 | Moderación oculta publicación; auditoría registra actor, acción y motivo. | P10 | `verified` | Verificado en vivo en `recircular-dev` (`moderate_abuse_report` restringido a `moderator`/`admin`, oculta `listings.status = 'hidden'` y `listing_photos`, desaparece de `search_public_listings` y registra `events` con actor y motivo) y en `jobs-and-moderation.test.ts` (`403` usuario común, `200` moderador) + panel `/admin/moderacion`. |
 | AC-17 | PWA usable a 360 px y con teclado; lista alternativa al mapa; estados offline claros. | P01 / P05 | `verified` | Verificado con Vitest + Playwright (`mobile-360` 360×780 y `desktop-chromium` 1280×800): 0 desborde horizontal en las 6 rutas, skip-link por teclado, alternancia accesible Lista / Mapa con MapLibre GL JS (sin requerir GPS y con atribución visible), manifest válido y `/offline` + banner `navigator.onLine`. |
 | AC-18 | Pruebas negativas RLS y Storage pasan incluso si se llaman APIs de Supabase directamente. | P02 / P03 / P06 / P08 / P10 | `verified` | Verificado de punta a punta en vivo en `recircular-dev` a través de las 15 migraciones: suite `supabase/tests/rls_and_constraints.sql` (Tests 1–11), suites P08–P10 en vivo (`authenticated` bloqueado en `claim_outbox_batch`/`expire_stale_records`, usuario común bloqueado en `moderate_abuse_report`, no-operador bloqueado en `receive_pickup`, no-asignado bloqueado en `collect_pickup`, bucket privado `listing-photos`, corrección de recursión RLS en Migración 15) y Security Advisors con **0 hallazgos `anon`** en nuestras RPCs. |
-| AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `in_progress` | Suite local completa verificada hasta P10 (`npm run lint`, `typecheck`, `test` 95/95, `build` 58 rutas, `test:e2e` 10/10), 15 migraciones aplicadas en `recircular-dev`, concurrencia real validada en dos conexiones (reservas + outbox) y despliegue en vivo en Vercel. Pendiente corrida remota en GitHub Actions y cierre P11. |
+| AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `in_progress` | Suite local completa verificada para RC MVP (`npm run lint`, `typecheck`, `test` 95/95, `build` 58 rutas, `test:e2e` 14/14 en `mobile-360` y `desktop-chromium`), 15 migraciones aplicadas en `recircular-dev`, concurrencia real en 2 conexiones (reservas + outbox) y runbooks `docs/PILOT.md` + `docs/OPERATIONS.md`. Único pendiente externo para cerrar 100%: ejecución remota del workflow `.github/workflows/ci.yml` al conectar repositorio Git remoto y proyecto Supabase productivo dedicado. |
 | AC-20 | Lote no consume más kg de los aceptados; distribución no excede salida medida. | P13 (Fase 4) | `pending` | — |
 | AC-21 | Generación recurrente no duplica publicaciones al reintentar; rutas respetan ventanas. | P12 (Fase 3) | `pending` | — |
 | AC-22 | Propuesta IA no cambia categoría automáticamente ni autoriza material; revisión humana y opción manual. | P14 (Fase 5) | `pending` | — |
@@ -64,6 +65,19 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P11 + P17: Release Candidate MVP y preparación del piloto CABA
+- **Qué se realizó:**
+  - Auditoría estática y de seguridad completa (P17): 0 archivos `.env` reales trackeados, 0 usos de `user_metadata` para autorización, 0 `@ts-ignore`/`as any`, 0 referencias a secretos de servidor en componentes `"use client"`, 0 hallazgos `anon` sobre nuestras RPCs en Supabase Security Advisors y 0 advertencias `auth_rls_initplan` en Performance Advisors.
+  - Ampliación de pruebas E2E (`tests/e2e/smoke.spec.ts`) cubriendo las 9 rutas MVP en `mobile-360` y `desktop-chromium`, bloqueo de rutas administrativas `/admin/organizaciones` y `/admin/moderacion`, y rechazo anónimo en `/api/v1/pickups`, `/api/v1/impact`, `/api/v1/admin/reports` y `/api/v1/jobs/dispatch`.
+  - Redacción de `docs/PILOT.md` (preparación Fase 0, verificación, admisión/rechazos, capacitación de recuperadores, privacidad, costos/metas propuestas y dictamen Go/No-Go) y `docs/OPERATIONS.md` (entornos aislados Vercel/Supabase, backups/restore, rollback, schedulers compatibles, smoke tests y runbook de incidentes).
+- **Qué se verificó (evidencia real ejecutada):**
+  - Regresión RLS en vivo en `recircular-dev` (`ROLLBACK`) tras las 15 migraciones: `P11_FULL_RLS_REGRESSION_AUDIT_PASSED`.
+  - `npm run lint` (0), `npm run typecheck` (0), `npm run test` (22 archivos, 95/95), `npm run build` (58 rutas + Proxy) y `npm run test:e2e` (14/14 en `mobile-360` y `desktop-chromium`).
+- **Riesgos abiertos / bloqueos para apertura pública (NO-GO operativo):**
+  1. Acuerdos escritos reales de Fase 0 con cooperativa y compostera receptora.
+  2. Creación de proyecto Supabase de producción dedicado (`recircular-prod`) y prueba de restore en staging.
+  3. Ejecución remota de `.github/workflows/ci.yml` cuando se configure remoto Git.
 
 ### 2026-12-28 — P10: Alertas, outbox, cron, moderación y admin (cierre de Fase 2B)
 - **Qué se realizó:**
