@@ -92,8 +92,45 @@ export function ImpactDashboard() {
     );
   }
 
+  async function handleDownloadExport(format: "csv" | "json") {
+    const res = await fetch(`/api/v1/impact/export?format=${format}`);
+    if (!res.ok) {
+      setError("No se pudo generar la exportación agregada.");
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download =
+      format === "csv"
+        ? "recircular-impacto-agregado.csv"
+        : "recircular-reporte-institucional.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => void handleDownloadExport("csv")}
+          className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-compost)] hover:bg-emerald-50"
+        >
+          Exportar CSV agregado
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleDownloadExport("json")}
+          className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] bg-white px-4 py-2 text-xs font-semibold hover:bg-[var(--color-surface-muted)]"
+        >
+          Reporte institucional (JSON)
+        </button>
+      </div>
+
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <article className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4">
           <p className="text-xs font-medium text-[var(--color-ink-muted)]">

@@ -827,3 +827,25 @@ paths:
         "422": { description: Foto no saneada o aún pending_sanitization }
         "429": { description: Rate limit persistente excedido (continuar manualmente) }
         "503": { description: Feature flag desactivado (AI_ASSIST_DISABLED) }
+  /api/v1/routes/{id}/optimize:
+    post:
+      summary: Propuesta de optimización acotada (solo coordenadas de grilla pública, ventanas, max_load_kg y disponibilidad; autoApplied=false)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Propuesta editable por el coordinador o fallback_manual }
+        "403": { description: Requiere owner/dispatcher de cooperativa verificada }
+  /api/v1/impact/export:
+    get:
+      summary: Exportación agregada CSV o reporte institucional JSON (separa estimado/medido y orgánicos/compost; omite CO2 no validado)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: format
+          in: query
+          schema: { type: string, enum: [csv, json], default: csv }
+      responses:
+        "200": { description: Archivo text/csv o reporte JSON institucional sin PII }

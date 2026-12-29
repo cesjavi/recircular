@@ -1,9 +1,9 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 5 / P14 (IA supervisada detrás de feature flag) — Completado (`AC-01` a `AC-22` verificados; `AC-19` verificado localmente)  
+**Fase actual:** Fase 5 / P15 (Optimización de rutas e impacto) — Completado (Fases 1–5 completas; resta Fase 6 / P16)  
 **Dictamen MVP:** **GO técnico** para Release Candidate MVP (`AC-01` a `AC-18`, `AC-20`, `AC-21` y `AC-22` verificados, `AC-19` verificado localmente; 0 hallazgos críticos abiertos) / **NO-GO operativo** para piloto público con organizaciones reales hasta completar acuerdos escritos de Fase 0, proyecto Supabase productivo dedicado y corrida remota de GitHub Actions.  
-**Próximo paso recomendado:** Avanzar a **P15 — Optimización de rutas e impacto** (Fase 5) o desplegar P13+P14 a Vercel producción.
+**Próximo paso recomendado:** Avanzar a **P16 — Sostenibilidad, hardening y expansión** (Fase 6) y revisión crítica final **P17**.
 
 ---
 
@@ -26,7 +26,7 @@
 | P12 | 3 | Recurrencias y logística cooperativa | `done` | Migración `16` (`recurring_pickups`, `recurring_pickup_private_locations`, `recurring_occurrences`, `routes`, `route_stops`, 7 RPCs con RLS y `SKIP LOCKED`), heurística opcional `suggestRouteStopOrder`, 6 endpoints `/recurring-pickups/*` y `/routes/*`, integración con `/api/v1/jobs/dispatch`, panel `/rutas` y pruebas en vivo de 2 workers concurrentes (`AC-21`). |
 | P13 | 4 | Trazabilidad de compost y lotes | `done` | Migraciones `17` y `18` (`compost_batches`, `compost_batch_inputs`, `compost_measurements`, `compost_distributions` con RLS y triggers append-only, 6 RPCs transaccionales/idempotentes con bloqueo `FOR UPDATE` y `get_compost_site_mass_balance`), 6 endpoints `/api/v1/compost-batches/*` incluyendo exportación CSV sanitizada, panel operador `/lotes` y pruebas en vivo de concurrencia (`AC-20` y `AC-14`). |
 | P14 | 5 | IA supervisada (feature flag) | `done` | Feature flag apagado por defecto (`AI_ASSIST_ENABLED=false` / `NEXT_PUBLIC_AI_ASSIST_ENABLED=false`), adaptador opcional `runSupervisedAiTriage` con minimización de datos (solo fotos `sanitized/*.webp`), consentimiento explícito, timeout, validación de esquema, fallback manual, rate limit persistente (`POST /api/v1/ai/triage`), panel opcional en `/publicar`, harness de evaluación (`evaluateTriageDataset`) y `docs/AI_GOVERNANCE.md` (`AC-22`). |
-| P15 | 5 | Optimización de rutas e impacto | `pending` | Post-MVP. |
+| P15 | 5 | Optimización de rutas e impacto | `done` | Adaptador de matriz de viaje `LocalUrbanGridMatrixProvider` (estrictamente `public_grid_only`, cero domicilios privados), optimizador acotado greedy + 2-opt (`POST /api/v1/routes/:id/optimize`, `autoApplied: false`, fallback manual), comparador reproducible manual vs. propuesta (`compareManualVsProposedRoutes`, sin beneficios no medidos), exportación agregada CSV/JSON institucional (`GET /api/v1/impact/export`, `co2AvoidedKg: null`) integrada en `/impacto` y `docs/ROUTING_AND_IMPACT.md`. |
 | P16 | 6 | Sostenibilidad, hardening y expansión | `pending` | Post-MVP. |
 | P17 | Todas | Revisión crítica aplicada a cada fase | `in_progress` | Revisión crítica aplicada a Fases 1–2C (MVP): corregidos triggers `SECURITY DEFINER` (Migración 05), revocación `anon` en RPCs (Migraciones 07–14), worker de MapLibre v6 en Turbopack y recursión RLS entre `listings`/`pickups` (Migración 15). Sin fallos críticos abiertos en MVP. |
 
@@ -65,6 +65,17 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P15: Optimización de rutas e impacto (cierre de Fase 5)
+- **Qué se realizó:**
+  - Adaptador de matriz de viaje `src/server/routing/matrix-adapter.ts` (`LocalUrbanGridMatrixProvider`) con esquema estricto `approximateWaypointSchema.strict()` que impide pasar domicilios privados o PII a proveedores de routing.
+  - Optimizador acotado `src/server/routing/optimizer.ts` (`optimizeCooperativeRoute`, greedy por ventanas + 2-opt local) validando disponibilidad del recuperador, capacidad `maxLoadKg`, cobertura y ventanas horarias, con degradación `fallback_manual` ante caída del proveedor, `autoApplied: false` y `decisionTrace`.
+  - Comparador reproducible `src/server/routing/benchmark.ts` (`compareManualVsProposedRoutes`) reportando km, tiempo, cumplimiento horario, tasa de rechazos y costo/kg sobre datasets sintéticos/autorizados con `realWorldBenefitClaimed: false`.
+  - Endpoints `POST /api/v1/routes/:id/optimize` y `GET /api/v1/impact/export?format=csv|json` (exportación agregada y reporte institucional con `co2AvoidedKg: null` / `co2MethodologyStatus: "not_validated_omitted"`), integrados en `/impacto`, más `docs/ROUTING_AND_IMPACT.md` y `docs/openapi.yaml`.
+- **Qué se verificó (evidencia real ejecutada):**
+  - `npm run lint` (0 errores/0 warnings), `npm run typecheck` (0), `npm run test` (30 archivos, 134/134 incluyendo `routing-and-benchmark.test.ts` y `impact-export-and-optimize.test.ts`), `npm run build` (75 rutas + Proxy) y `npm run test:e2e` (14/14 incluyendo `/api/v1/impact/export`).
+- **Siguientes pasos:**
+  1. Avanzar a **P16 — Sostenibilidad, hardening y expansión** (Fase 6) y aplicar revisión crítica **P17** final.
 
 ### 2026-12-28 — P14: IA supervisada detrás de feature flag (Fase 5)
 - **Qué se realizó:**

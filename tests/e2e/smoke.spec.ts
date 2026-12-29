@@ -86,6 +86,9 @@ test("endpoints privados y cron rechazan acceso anónimo sin filtrar PII", async
     data: { consentGranted: true, title: "Borra de café" },
   });
   expect([401, 403, 503]).toContain(aiRes.status());
+
+  const impactExportRes = await request.get("/api/v1/impact/export");
+  expect([401, 503]).toContain(impactExportRes.status());
 });
 
 test("navegación con teclado y enlace de salto al contenido principal", async ({
