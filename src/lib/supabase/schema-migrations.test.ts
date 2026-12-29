@@ -41,7 +41,7 @@ describe("supabase/migrations (guardas estáticas P02)", () => {
     }
   });
 
-  it("no adelanta tablas de Fase 4 (trazabilidad de lotes de compost) antes de P13", () => {
+  it("mantiene tablas de Fase 4 (lotes de compost) con restricciones de inmutabilidad append-only y balance", () => {
     const phase4Tables = [
       "compost_batches",
       "compost_batch_inputs",
@@ -50,8 +50,12 @@ describe("supabase/migrations (guardas estáticas P02)", () => {
     ];
 
     for (const table of phase4Tables) {
-      expect(sql).not.toMatch(new RegExp(`CREATE TABLE\\s+public\\.${table}\\b`, "i"));
+      expect(sql).toMatch(new RegExp(`CREATE TABLE\\s+public\\.${table}\\b`, "i"));
     }
+    expect(sql).toMatch(/compost_batches_dist_le_output_chk/i);
+    expect(sql).toMatch(/trg_compost_batch_inputs_append_only/i);
+    expect(sql).toMatch(/trg_compost_measurements_append_only/i);
+    expect(sql).toMatch(/trg_compost_distributions_append_only/i);
   });
 
   it("fija search_path en todas las funciones SECURITY DEFINER y revoca PUBLIC", () => {
@@ -72,6 +76,10 @@ describe("supabase/migrations (guardas estáticas P02)", () => {
       "listing_private_locations",
       "compost_site_private_locations",
       "recurring_pickup_private_locations",
+      "compost_batches",
+      "compost_batch_inputs",
+      "compost_measurements",
+      "compost_distributions",
       "platform_roles",
       "idempotency_records",
       "outbox",

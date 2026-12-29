@@ -5,6 +5,7 @@ const MVP_ROUTES = [
   "/mapa",
   "/publicar",
   "/composteras",
+  "/lotes",
   "/mis-retiros",
   "/rutas",
   "/impacto",
@@ -74,6 +75,12 @@ test("endpoints privados y cron rechazan acceso anónimo sin filtrar PII", async
 
   const recurringRes = await request.get("/api/v1/recurring-pickups");
   expect([401, 503]).toContain(recurringRes.status());
+
+  const batchesRes = await request.get("/api/v1/compost-batches");
+  expect([401, 503]).toContain(batchesRes.status());
+
+  const exportRes = await request.get("/api/v1/compost-batches/export");
+  expect([401, 503]).toContain(exportRes.status());
 });
 
 test("navegación con teclado y enlace de salto al contenido principal", async ({

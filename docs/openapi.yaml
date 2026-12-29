@@ -730,3 +730,90 @@ paths:
       responses:
         "200": { description: Disponibilidad registrada }
         "403": { description: Solo el recuperador asignado puede confirmar }
+  /api/v1/compost-batches:
+    get:
+      summary: Listar lotes de compostaje trazables y balance de masa del sitio (separa orgánicos aceptados de compost producido)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: siteId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Lotes y balance de masa autorizado }
+    post:
+      summary: Crear lote de compostaje en estado planned (solo operador/owner de compostera verificada)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Lote creado }
+        "403": { description: Requiere operador de compostera verificada }
+  /api/v1/compost-batches/{id}:
+    get:
+      summary: Detalle completo de lote (ingresos por recepción, mediciones y distribuciones)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Detalle trazable del lote }
+    patch:
+      summary: Actualizar estado de lote, registrar salida medida (outputKg) o aplicar corrección auditada con motivo obligatorio
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Lote actualizado con evento de auditoría }
+        "422": { description: Transición inválida, falta de motivo o outputKg inferior a lo ya distribuido }
+  /api/v1/compost-batches/{id}/inputs:
+    post:
+      summary: Asignar kg aceptados de una recepción al lote (transaccional, idempotente, bloquea doble asignación — AC-20)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        "201": { description: Kg asignados al lote }
+        "422": { description: Excede los kg aceptados disponibles de la recepción }
+  /api/v1/compost-batches/{id}/measurements:
+    post:
+      summary: Registrar medición operativa append-only (temperatura, humedad, observaciones; sin decisiones sanitarias automáticas)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Medición registrada }
+  /api/v1/compost-batches/{id}/distributions:
+    post:
+      summary: Registrar distribución de compost terminado (transaccional, idempotente, nunca excede outputKg medido — AC-20)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        "201": { description: Distribución registrada }
+        "422": { description: Excede la salida medida disponible del lote }
+  /api/v1/compost-batches/export:
+    get:
+      summary: Exportación CSV autorizada de trazabilidad de lotes y balance de masa (protegida contra formula-injection)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Archivo text/csv sin PII ni domicilios privados }

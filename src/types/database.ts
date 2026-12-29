@@ -65,6 +65,199 @@ export type Database = {
           },
         ]
       }
+      compost_batch_inputs: {
+        Row: {
+          allocated_kg: number
+          batch_id: string
+          created_at: string
+          id: string
+          notes: string | null
+          operator_id: string
+          reception_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allocated_kg: number
+          batch_id: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          operator_id: string
+          reception_id: string
+        }
+        Update: {
+          allocated_kg?: number
+          batch_id?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          operator_id?: string
+          reception_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compost_batch_inputs_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "compost_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compost_batch_inputs_reception_id_fkey"
+            columns: ["reception_id"]
+            isOneToOne: false
+            referencedRelation: "receptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compost_batches: {
+        Row: {
+          created_at: string
+          created_by: string
+          exception_reason: string | null
+          id: string
+          notes: string | null
+          output_kg: number | null
+          ready_at: string | null
+          reference: string
+          site_id: string
+          started_at: string | null
+          status: string
+          total_distributed_kg: number
+          total_input_kg: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          exception_reason?: string | null
+          id?: string
+          notes?: string | null
+          output_kg?: number | null
+          ready_at?: string | null
+          reference: string
+          site_id: string
+          started_at?: string | null
+          status?: string
+          total_distributed_kg?: number
+          total_input_kg?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          exception_reason?: string | null
+          id?: string
+          notes?: string | null
+          output_kg?: number | null
+          ready_at?: string | null
+          reference?: string
+          site_id?: string
+          started_at?: string | null
+          status?: string
+          total_distributed_kg?: number
+          total_input_kg?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compost_batches_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "compost_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compost_distributions: {
+        Row: {
+          batch_id: string
+          created_at: string
+          delivered_at: string
+          destination: string
+          destination_type: string
+          id: string
+          notes: string | null
+          operator_id: string
+          quantity_kg: number
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          created_at?: string
+          delivered_at?: string
+          destination: string
+          destination_type?: string
+          id?: string
+          notes?: string | null
+          operator_id: string
+          quantity_kg: number
+        }
+        Update: {
+          batch_id?: string
+          created_at?: string
+          delivered_at?: string
+          destination?: string
+          destination_type?: string
+          id?: string
+          notes?: string | null
+          operator_id?: string
+          quantity_kg?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compost_distributions_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "compost_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compost_measurements: {
+        Row: {
+          batch_id: string
+          created_at: string
+          id: string
+          measured_at: string
+          moisture_pct: number | null
+          observations: string | null
+          operator_id: string
+          temperature_c: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          created_at?: string
+          id?: string
+          measured_at?: string
+          moisture_pct?: number | null
+          observations?: string | null
+          operator_id: string
+          temperature_c?: number | null
+        }
+        Update: {
+          batch_id?: string
+          created_at?: string
+          id?: string
+          measured_at?: string
+          moisture_pct?: number | null
+          observations?: string | null
+          operator_id?: string
+          temperature_c?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compost_measurements_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "compost_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       compost_site_private_locations: {
         Row: {
           access_instructions: string | null
@@ -1711,6 +1904,17 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      allocate_reception_to_batch: {
+        Args: {
+          p_allocated_kg: number
+          p_batch_id: string
+          p_idempotency_key?: string
+          p_notes?: string
+          p_payload_hash?: string
+          p_reception_id: string
+        }
+        Returns: Json
+      }
       assign_pickup_collector: {
         Args: { p_collector_user_id: string; p_pickup_id: string }
         Returns: {
@@ -1893,6 +2097,31 @@ export type Database = {
           p_window_seconds: number
         }
         Returns: Json
+      }
+      create_compost_batch: {
+        Args: { p_notes?: string; p_reference: string; p_site_id: string }
+        Returns: {
+          created_at: string
+          created_by: string
+          exception_reason: string | null
+          id: string
+          notes: string | null
+          output_kg: number | null
+          ready_at: string | null
+          reference: string
+          site_id: string
+          started_at: string | null
+          status: string
+          total_distributed_kg: number
+          total_input_kg: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "compost_batches"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       create_compost_site_with_private_location: {
         Args: {
@@ -2163,6 +2392,10 @@ export type Database = {
         Returns: boolean
       }
       geomfromewkt: { Args: { "": string }; Returns: unknown }
+      get_compost_site_mass_balance: {
+        Args: { p_site_id?: string }
+        Returns: Json
+      }
       get_impact_metrics: {
         Args: { p_from?: string; p_org_id?: string; p_to?: string }
         Returns: Json
@@ -2306,6 +2539,44 @@ export type Database = {
           p_rejected_kg: number
         }
         Returns: Json
+      }
+      record_compost_distribution: {
+        Args: {
+          p_batch_id: string
+          p_delivered_at?: string
+          p_destination: string
+          p_destination_type: string
+          p_idempotency_key?: string
+          p_notes?: string
+          p_payload_hash?: string
+          p_quantity_kg: number
+        }
+        Returns: Json
+      }
+      record_compost_measurement: {
+        Args: {
+          p_batch_id: string
+          p_measured_at?: string
+          p_moisture_pct?: number
+          p_observations?: string
+          p_temperature_c?: number
+        }
+        Returns: {
+          batch_id: string
+          created_at: string
+          id: string
+          measured_at: string
+          moisture_pct: number | null
+          observations: string | null
+          operator_id: string
+          temperature_c: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "compost_measurements"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       reject_pickup_request: {
         Args: { p_reason: string; p_request_id: string }
@@ -2985,6 +3256,36 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "site_capacity_slots"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      update_compost_batch_state: {
+        Args: {
+          p_batch_id: string
+          p_output_kg?: number
+          p_reason?: string
+          p_status?: string
+        }
+        Returns: {
+          created_at: string
+          created_by: string
+          exception_reason: string | null
+          id: string
+          notes: string | null
+          output_kg: number | null
+          ready_at: string | null
+          reference: string
+          site_id: string
+          started_at: string | null
+          status: string
+          total_distributed_kg: number
+          total_input_kg: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "compost_batches"
           isOneToOne: true
           isSetofReturn: false
         }
