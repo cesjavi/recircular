@@ -89,6 +89,9 @@ test("endpoints privados y cron rechazan acceso anónimo sin filtrar PII", async
 
   const impactExportRes = await request.get("/api/v1/impact/export");
   expect([401, 503]).toContain(impactExportRes.status());
+
+  const meExportRes = await request.get("/api/v1/me/data-export");
+  expect([401, 503]).toContain(meExportRes.status());
 });
 
 test("navegación con teclado y enlace de salto al contenido principal", async ({

@@ -678,7 +678,7 @@ Actuá como revisor crítico. Leé ROADMAP, AGENTS, PROGRESS y el diff de la fas
 - [x] P13 Trazabilidad de compost
 - [x] P14 IA supervisada
 - [x] P15 Rutas e impacto
-- [ ] P16 Sostenibilidad y expansión
-- [x] P17 Revisiones aplicadas a Fases 1 y 2 (MVP)
+- [x] P16 Sostenibilidad y expansión
+- [x] P17 Revisiones aplicadas a todas las fases (Fases 1–6 completas; GO técnico / NO-GO operativo de expansión hasta acuerdos Fase 0 y Supabase prod dedicado)
 
 **Primer paso recomendado:** iniciar P00–P02 y, en paralelo, validar la operación con al menos un comercio generador, una cooperativa y un sitio receptor. Si no hay un destino seguro y capacidad confirmada, no poner en marcha el circuito de orgánicos. Las tecnologías, plazos y métricas de este roadmap son propuestas de diseño; no constituyen una implementación funcional ni acuerdos existentes.

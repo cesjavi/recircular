@@ -49,6 +49,9 @@ export const serverEnvSchema = z.object({
   AI_PROVIDER_API_KEY: optionalSecret,
   AI_TIMEOUT_MS: boundedInt(4000, 500, 15000),
   AI_MAX_IMAGE_BYTES: boundedInt(2_097_152, 10_000, 5_242_880),
+  FEATURE_ORG_SUBSCRIPTIONS_ENABLED: optionalBooleanFlag,
+  FEATURE_AGGREGATED_REPORTS_ENABLED: optionalBooleanFlag,
+  FEATURE_SERVICE_COORDINATION_ENABLED: optionalBooleanFlag,
 });
 
 export type ServerEnv = PublicEnv & z.infer<typeof serverEnvSchema>;
@@ -74,6 +77,12 @@ export function parseServerEnv(
     AI_PROVIDER_API_KEY: source.AI_PROVIDER_API_KEY ?? "",
     AI_TIMEOUT_MS: source.AI_TIMEOUT_MS ?? "",
     AI_MAX_IMAGE_BYTES: source.AI_MAX_IMAGE_BYTES ?? "",
+    FEATURE_ORG_SUBSCRIPTIONS_ENABLED:
+      source.FEATURE_ORG_SUBSCRIPTIONS_ENABLED ?? "false",
+    FEATURE_AGGREGATED_REPORTS_ENABLED:
+      source.FEATURE_AGGREGATED_REPORTS_ENABLED ?? "false",
+    FEATURE_SERVICE_COORDINATION_ENABLED:
+      source.FEATURE_SERVICE_COORDINATION_ENABLED ?? "false",
   });
 
   if (!parsed.success) {

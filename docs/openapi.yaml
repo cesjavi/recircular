@@ -849,3 +849,10 @@ paths:
           schema: { type: string, enum: [csv, json], default: csv }
       responses:
         "200": { description: Archivo text/csv o reporte JSON institucional sin PII }
+  /api/v1/me/data-export:
+    get:
+      summary: Exportación de datos personales propios del usuario autenticado y política de retención (derecho de acceso/portabilidad P16)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Paquete JSON de datos propios con Cache-Control no-store }
+        "401": { description: Sesión requerida }

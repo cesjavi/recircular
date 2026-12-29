@@ -1,9 +1,9 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 5 / P15 (Optimización de rutas e impacto) — Completado (Fases 1–5 completas; resta Fase 6 / P16)  
-**Dictamen MVP:** **GO técnico** para Release Candidate MVP (`AC-01` a `AC-18`, `AC-20`, `AC-21` y `AC-22` verificados, `AC-19` verificado localmente; 0 hallazgos críticos abiertos) / **NO-GO operativo** para piloto público con organizaciones reales hasta completar acuerdos escritos de Fase 0, proyecto Supabase productivo dedicado y corrida remota de GitHub Actions.  
-**Próximo paso recomendado:** Avanzar a **P16 — Sostenibilidad, hardening y expansión** (Fase 6) y revisión crítica final **P17**.
+**Fase actual:** Roadmap completo (**P00–P17**, Fases 0–6 cerradas en código y verificadas)  
+**Dictamen final (P16 + P17):** **GO técnico** de plataforma completa (`AC-01`–`AC-18`, `AC-20`, `AC-21` y `AC-22` verificados; `AC-19` verificado localmente al 100 %; **33/33 tablas con RLS**, 0 hallazgos críticos abiertos) / **NO-GO operativo de expansión comercial/multi-barrio** hasta firmar acuerdos de Fase 0, provisionar proyecto Supabase productivo dedicado (`recircular-prod`), ejecutar CI remoto y medir demanda/costo por kg reales en piloto CABA.  
+**Próximo paso recomendado:** Operar piloto CABA controlado tras acuerdos de Fase 0 y despliegue productivo con base dedicada.
 
 ---
 
@@ -27,8 +27,8 @@
 | P13 | 4 | Trazabilidad de compost y lotes | `done` | Migraciones `17` y `18` (`compost_batches`, `compost_batch_inputs`, `compost_measurements`, `compost_distributions` con RLS y triggers append-only, 6 RPCs transaccionales/idempotentes con bloqueo `FOR UPDATE` y `get_compost_site_mass_balance`), 6 endpoints `/api/v1/compost-batches/*` incluyendo exportación CSV sanitizada, panel operador `/lotes` y pruebas en vivo de concurrencia (`AC-20` y `AC-14`). |
 | P14 | 5 | IA supervisada (feature flag) | `done` | Feature flag apagado por defecto (`AI_ASSIST_ENABLED=false` / `NEXT_PUBLIC_AI_ASSIST_ENABLED=false`), adaptador opcional `runSupervisedAiTriage` con minimización de datos (solo fotos `sanitized/*.webp`), consentimiento explícito, timeout, validación de esquema, fallback manual, rate limit persistente (`POST /api/v1/ai/triage`), panel opcional en `/publicar`, harness de evaluación (`evaluateTriageDataset`) y `docs/AI_GOVERNANCE.md` (`AC-22`). |
 | P15 | 5 | Optimización de rutas e impacto | `done` | Adaptador de matriz de viaje `LocalUrbanGridMatrixProvider` (estrictamente `public_grid_only`, cero domicilios privados), optimizador acotado greedy + 2-opt (`POST /api/v1/routes/:id/optimize`, `autoApplied: false`, fallback manual), comparador reproducible manual vs. propuesta (`compareManualVsProposedRoutes`, sin beneficios no medidos), exportación agregada CSV/JSON institucional (`GET /api/v1/impact/export`, `co2AvoidedKg: null`) integrada en `/impacto` y `docs/ROUTING_AND_IMPACT.md`. |
-| P16 | 6 | Sostenibilidad, hardening y expansión | `pending` | Post-MVP. |
-| P17 | Todas | Revisión crítica aplicada a cada fase | `in_progress` | Revisión crítica aplicada a Fases 1–2C (MVP): corregidos triggers `SECURITY DEFINER` (Migración 05), revocación `anon` en RPCs (Migraciones 07–14), worker de MapLibre v6 en Turbopack y recursión RLS entre `listings`/`pickups` (Migración 15). Sin fallos críticos abiertos en MVP. |
+| P16 | 6 | Sostenibilidad, hardening y expansión | `done` | Feature flags comerciales apagados por defecto (`src/lib/features/flags.ts`, sin cobros reales ni cobro a vecinos/recuperadores), ámbitos multi-ciudad/organización (`src/lib/geo/city-scopes.ts`), exportación de derechos del usuario (`GET /api/v1/me/data-export`) y documento `docs/SUSTAINABILITY_AND_EXPANSION.md` (SLA realista, onboarding de barrios, presupuesto, deudas y dictamen Go/No-Go). |
+| P17 | Todas | Revisión crítica aplicada a cada fase | `done` | Revisión crítica integral aplicada a Fases 1–6 (18 migraciones): **33/33 tablas `public` con RLS**, solo 2 RPCs públicas de solo lectura (`search_public_listings`, `check_point_in_org_coverage`) accesibles a `anon`, 0 archivos `.env` versionados, 0 `user_metadata` en auth, 0 `@ts-ignore`/`as any`, 0 secretos en cliente, 0 hallazgos críticos abiertos. |
 
 ---
 
@@ -65,6 +65,19 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P16 + P17: Sostenibilidad, hardening, expansión y revisión crítica final (cierre del roadmap)
+- **Qué se realizó:**
+  - Feature flags comerciales desactivados por defecto (`FEATURE_ORG_SUBSCRIPTIONS_ENABLED=false`, `FEATURE_AGGREGATED_REPORTS_ENABLED=false`, `FEATURE_SERVICE_COORDINATION_ENABLED=false`) y guarda dura `evaluateActorBillingPolicy` en `src/lib/features/flags.ts` garantizando acceso básico permanentemente gratuito a vecinos, recuperadores urbanos y organizaciones comunitarias (`realPaymentsIntegrated: false`).
+  - Diseño de ámbitos por organización y ciudad (`src/lib/geo/city-scopes.ts`, `ar-caba` activo y `ar-gba-norte` inactivo como plantilla de expansión sin duplicación de tablas ni filtración entre ámbitos).
+  - Endpoint `GET /api/v1/me/data-export` (`src/app/api/v1/me/data-export/route.ts`) para ejercicio de derechos de acceso/portabilidad del usuario autenticado con `Cache-Control: no-store` y política explícita de retención/anonimización.
+  - Redacción de `docs/SUSTAINABILITY_AND_EXPANSION.md` (sostenibilidad, presupuesto estimado piloto, SLA realista 99,0 %, soporte, puerta de onboarding de nuevos barrios, retención/Ley 25.326, deudas externas y dictamen Go técnico / No-Go operativo de expansión) y actualización de `docs/openapi.yaml` y `docs/ROADMAP.md`.
+- **Qué se verificó (auditoría P17 en vivo y local):**
+  - Auditoría SQL en vivo sobre las 18 migraciones en `recircular-dev`: **33/33 tablas `public` con RLS activo (`rls_disabled_tables = 0`)**, únicamente 2 RPCs públicas de solo lectura (`search_public_listings`, `check_point_in_org_coverage`) con `EXECUTE` a `anon`, y 0 hallazgos de seguridad en nuestras tablas/RPCs en Security Advisors.
+  - Auditoría estática: 0 archivos `.env` versionados, 0 usos de `user_metadata` para auth, 0 `@ts-ignore`/`as any`, 0 secretos en componentes cliente.
+  - `npm run lint` (0 errores/0 warnings), `npm run typecheck` (0), `npm run test` (32 archivos, 139/139 incluyendo `flags-and-scopes.test.ts` y `me-data-export.test.ts`), `npm run build` (76 rutas + Proxy) y `npm run test:e2e` (14/14 incluyendo `/api/v1/me/data-export`).
+- **Siguientes pasos:**
+  1. Desplegar versión completa (P13–P16) a Vercel producción y verificar endpoints en vivo.
 
 ### 2026-12-28 — P15: Optimización de rutas e impacto (cierre de Fase 5)
 - **Qué se realizó:**
