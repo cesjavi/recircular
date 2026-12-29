@@ -87,6 +87,26 @@ export async function POST(request: NextRequest) {
         expiredPickups: parsed.expiredPickups ?? 0,
       };
     },
+    async generateRecurringOccurrences(horizonHours, batchSize) {
+      const { data, error } = await admin.rpc(
+        "generate_recurring_occurrences_batch",
+        {
+          p_horizon_hours: horizonHours,
+          p_batch_size: batchSize,
+        }
+      );
+      if (error) {
+        throw new Error("Error ejecutando generate_recurring_occurrences_batch");
+      }
+      const parsed = (data ?? {}) as {
+        generated?: number;
+        skippedDuplicates?: number;
+      };
+      return {
+        generated: parsed.generated ?? 0,
+        skippedDuplicates: parsed.skippedDuplicates ?? 0,
+      };
+    },
     async claimOutboxBatch(batchSize, lockSeconds) {
       const { data, error } = await admin.rpc("claim_outbox_batch", {
         p_batch_size: batchSize,

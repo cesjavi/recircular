@@ -41,18 +41,15 @@ describe("supabase/migrations (guardas estáticas P02)", () => {
     }
   });
 
-  it("no adelanta tablas post-MVP de Fases 3 y 4", () => {
-    const postMvpTables = [
-      "recurring_pickups",
-      "routes",
-      "route_stops",
+  it("no adelanta tablas de Fase 4 (trazabilidad de lotes de compost) antes de P13", () => {
+    const phase4Tables = [
       "compost_batches",
       "compost_batch_inputs",
       "compost_measurements",
       "compost_distributions",
     ];
 
-    for (const table of postMvpTables) {
+    for (const table of phase4Tables) {
       expect(sql).not.toMatch(new RegExp(`CREATE TABLE\\s+public\\.${table}\\b`, "i"));
     }
   });
@@ -74,6 +71,7 @@ describe("supabase/migrations (guardas estáticas P02)", () => {
     const restrictedTables = [
       "listing_private_locations",
       "compost_site_private_locations",
+      "recurring_pickup_private_locations",
       "platform_roles",
       "idempotency_records",
       "outbox",

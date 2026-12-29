@@ -20,6 +20,13 @@ export interface DispatcherRpcClient {
     expiredRequests: number;
     expiredPickups: number;
   }>;
+  generateRecurringOccurrences?(
+    horizonHours: number,
+    batchSize: number
+  ): Promise<{
+    generated: number;
+    skippedDuplicates: number;
+  }>;
   claimOutboxBatch(batchSize: number, lockSeconds: number): Promise<OutboxRow[]>;
   completeOutboxItem(
     id: string,
@@ -33,6 +40,10 @@ export interface DispatchSummary {
     expiredListings: number;
     expiredRequests: number;
     expiredPickups: number;
+  };
+  recurring: {
+    generated: number;
+    skippedDuplicates: number;
   };
   outbox: {
     claimed: number;
@@ -65,6 +76,9 @@ export async function runDispatchJob(
   const provider = options?.emailProvider ?? new MockEmailProvider();
 
   const expired = await client.expireStaleRecords();
+  const recurring = client.generateRecurringOccurrences
+    ? await client.generateRecurringOccurrences(48, batchSize)
+    : { generated: 0, skippedDuplicates: 0 };
   const claimedRows = await client.claimOutboxBatch(batchSize, lockSeconds);
 
   let sent = 0;
@@ -114,6 +128,7 @@ export async function runDispatchJob(
 
   const summary: DispatchSummary = {
     expired,
+    recurring,
     outbox: {
       claimed: claimedRows.length,
       sent,

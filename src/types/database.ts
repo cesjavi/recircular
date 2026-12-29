@@ -1028,6 +1028,289 @@ export type Database = {
           },
         ]
       }
+      recurring_occurrences: {
+        Row: {
+          created_at: string
+          id: string
+          listing_id: string
+          recurring_id: string
+          scheduled_for: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          listing_id: string
+          recurring_id: string
+          scheduled_for: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          listing_id?: string
+          recurring_id?: string
+          scheduled_for?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_occurrences_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: true
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_occurrences_recurring_id_fkey"
+            columns: ["recurring_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_pickups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recurring_pickup_private_locations: {
+        Row: {
+          address: string
+          created_at: string
+          pickup_notes: string | null
+          precise_location: unknown
+          recurring_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          created_at?: string
+          pickup_notes?: string | null
+          precise_location: unknown
+          recurring_id: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          pickup_notes?: string | null
+          precise_location?: unknown
+          recurring_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_pickup_private_locations_recurring_id_fkey"
+            columns: ["recurring_id"]
+            isOneToOne: true
+            referencedRelation: "recurring_pickups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recurring_pickups: {
+        Row: {
+          author_id: string
+          cooperative_org_id: string
+          created_at: string
+          days_of_week: number[]
+          description: string | null
+          estimated_kg: number
+          id: string
+          last_generated_at: string | null
+          material_id: string
+          next_run_at: string | null
+          org_id: string | null
+          public_location: unknown
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          window_end_local: string
+          window_start_local: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          cooperative_org_id: string
+          created_at?: string
+          days_of_week: number[]
+          description?: string | null
+          estimated_kg: number
+          id?: string
+          last_generated_at?: string | null
+          material_id: string
+          next_run_at?: string | null
+          org_id?: string | null
+          public_location: unknown
+          status?: string
+          timezone?: string
+          title: string
+          updated_at?: string
+          window_end_local: string
+          window_start_local: string
+        }
+        Update: {
+          author_id?: string
+          cooperative_org_id?: string
+          created_at?: string
+          days_of_week?: number[]
+          description?: string | null
+          estimated_kg?: number
+          id?: string
+          last_generated_at?: string | null
+          material_id?: string
+          next_run_at?: string | null
+          org_id?: string | null
+          public_location?: unknown
+          status?: string
+          timezone?: string
+          title?: string
+          updated_at?: string
+          window_end_local?: string
+          window_start_local?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_pickups_cooperative_org_id_fkey"
+            columns: ["cooperative_org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_pickups_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_pickups_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      route_stops: {
+        Row: {
+          created_at: string
+          exception_reason: string | null
+          id: string
+          pickup_id: string
+          planned_kg: number
+          route_id: string
+          status: string
+          stop_order: number
+          updated_at: string
+          window_from: string
+          window_to: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          exception_reason?: string | null
+          id?: string
+          pickup_id: string
+          planned_kg: number
+          route_id: string
+          status?: string
+          stop_order: number
+          updated_at?: string
+          window_from: string
+          window_to: string
+        }
+        Update: {
+          created_at?: string
+          exception_reason?: string | null
+          id?: string
+          pickup_id?: string
+          planned_kg?: number
+          route_id?: string
+          status?: string
+          stop_order?: number
+          updated_at?: string
+          window_from?: string
+          window_to?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "route_stops_pickup_id_fkey"
+            columns: ["pickup_id"]
+            isOneToOne: true
+            referencedRelation: "pickups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "route_stops_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: false
+            referencedRelation: "routes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      routes: {
+        Row: {
+          assigned_collector_id: string | null
+          collector_availability_confirmed: boolean
+          collector_confirmed_at: string | null
+          cooperative_org_id: string
+          coordinator_id: string
+          created_at: string
+          id: string
+          max_load_kg: number
+          notes: string | null
+          ordering_mode: string
+          planned_load_kg: number
+          service_date: string
+          status: string
+          timezone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_collector_id?: string | null
+          collector_availability_confirmed?: boolean
+          collector_confirmed_at?: string | null
+          cooperative_org_id: string
+          coordinator_id: string
+          created_at?: string
+          id?: string
+          max_load_kg: number
+          notes?: string | null
+          ordering_mode?: string
+          planned_load_kg?: number
+          service_date: string
+          status?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_collector_id?: string | null
+          collector_availability_confirmed?: boolean
+          collector_confirmed_at?: string | null
+          cooperative_org_id?: string
+          coordinator_id?: string
+          created_at?: string
+          id?: string
+          max_load_kg?: number
+          notes?: string | null
+          ordering_mode?: string
+          planned_load_kg?: number
+          service_date?: string
+          status?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "routes_cooperative_org_id_fkey"
+            columns: ["cooperative_org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_capacity_slots: {
         Row: {
           accepted_kg: number
@@ -1315,6 +1598,28 @@ export type Database = {
         }
         Returns: Json
       }
+      add_route_stop: {
+        Args: { p_pickup_id: string; p_route_id: string; p_stop_order?: number }
+        Returns: {
+          created_at: string
+          exception_reason: string | null
+          id: string
+          pickup_id: string
+          planned_kg: number
+          route_id: string
+          status: string
+          stop_order: number
+          updated_at: string
+          window_from: string
+          window_to: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "route_stops"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       addauth: { Args: { "": string }; Returns: boolean }
       addgeometrycolumn:
         | {
@@ -1554,6 +1859,32 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      confirm_route_availability: {
+        Args: { p_confirmed: boolean; p_route_id: string }
+        Returns: {
+          assigned_collector_id: string | null
+          collector_availability_confirmed: boolean
+          collector_confirmed_at: string | null
+          cooperative_org_id: string
+          coordinator_id: string
+          created_at: string
+          id: string
+          max_load_kg: number
+          notes: string | null
+          ordering_mode: string
+          planned_load_kg: number
+          service_date: string
+          status: string
+          timezone: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "routes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       consume_rate_limit: {
         Args: {
           p_max_hits: number
@@ -1588,6 +1919,40 @@ export type Database = {
           timezone: string
           verification_status: Database["public"]["Enums"]["verification_status"]
         }[]
+      }
+      create_cooperative_route: {
+        Args: {
+          p_assigned_collector_id?: string
+          p_cooperative_org_id: string
+          p_max_load_kg: number
+          p_notes?: string
+          p_ordering_mode?: string
+          p_service_date: string
+          p_timezone?: string
+        }
+        Returns: {
+          assigned_collector_id: string | null
+          collector_availability_confirmed: boolean
+          collector_confirmed_at: string | null
+          cooperative_org_id: string
+          coordinator_id: string
+          created_at: string
+          id: string
+          max_load_kg: number
+          notes: string | null
+          ordering_mode: string
+          planned_load_kg: number
+          service_date: string
+          status: string
+          timezone: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "routes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       create_listing_with_private_location: {
         Args: {
@@ -1637,6 +2002,25 @@ export type Database = {
         }
         Returns: Json
       }
+      create_recurring_pickup: {
+        Args: {
+          p_address: string
+          p_cooperative_org_id: string
+          p_days_of_week: number[]
+          p_description: string
+          p_estimated_kg: number
+          p_lat: number
+          p_lon: number
+          p_material_code: string
+          p_org_id?: string
+          p_pickup_notes?: string
+          p_timezone: string
+          p_title: string
+          p_window_end_local: string
+          p_window_start_local: string
+        }
+        Returns: Json
+      }
       disablelongtransactions: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -1677,6 +2061,10 @@ export type Database = {
       }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       expire_stale_records: { Args: Record<PropertyKey, never>; Returns: Json }
+      generate_recurring_occurrences_batch: {
+        Args: { p_batch_size?: number; p_horizon_hours?: number }
+        Returns: Json
+      }
       geometry: { Args: { "": string }; Returns: unknown }
       geometry_above: {
         Args: { geom1: unknown; geom2: unknown }
@@ -1942,6 +2330,14 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      reorder_route_stops: {
+        Args: {
+          p_ordering_mode?: string
+          p_route_id: string
+          p_stop_ids: string[]
+        }
+        Returns: Json
       }
       report_pickup_exception: {
         Args: {
@@ -2592,6 +2988,17 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      update_recurring_pickup_state: {
+        Args: {
+          p_days_of_week?: number[]
+          p_recurring_id: string
+          p_status?: string
+          p_timezone?: string
+          p_window_end_local?: string
+          p_window_start_local?: string
+        }
+        Returns: Json
       }
       updategeometrysrid: {
         Args: {

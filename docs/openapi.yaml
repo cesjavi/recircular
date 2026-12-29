@@ -656,7 +656,77 @@ paths:
         "200": { description: Reporte moderado con evento de auditoría }
   /api/v1/jobs/dispatch:
     post:
-      summary: Endpoint interno protegido por CRON_SECRET para barrido de vencimientos y despacho de outbox
+      summary: Endpoint interno protegido por CRON_SECRET para vencimientos, generación idempotente de recurrencias y despacho de outbox
       responses:
-        "200": { description: Resumen del lote procesado }
+        "200": { description: Resumen del lote procesado (expired, recurring, outbox) }
         "401": { description: Credencial de scheduler inválida o ausente }
+  /api/v1/recurring-pickups:
+    get:
+      summary: Listar plantillas de retiros recurrentes visibles para el usuario/cooperativa
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de recurrencias con programación local y próximo instante UTC }
+    post:
+      summary: Crear plantilla de retiro recurrente con cooperativa verificada, zona horaria IANA y domicilio privado aislado
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Recurrencia creada }
+        "403": { description: Cooperativa no verificada o CSRF inválido }
+  /api/v1/recurring-pickups/{id}:
+    patch:
+      summary: Pausar, reanudar, cancelar o actualizar zona horaria / ventana local de una recurrencia
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Recurrencia actualizada con nextRunAt recalculado }
+  /api/v1/routes:
+    get:
+      summary: Listar recorridos cooperativos y sus paradas (aislado por cooperativa y recuperador asignado)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de recorridos con plannedLoadKg y maxLoadKg }
+    post:
+      summary: Crear recorrido cooperativo en borrador (orden manual por defecto y tope maxLoadKg)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Recorrido creado }
+        "403": { description: Requiere owner/dispatcher de cooperativa verificada }
+  /api/v1/routes/{id}/stops:
+    post:
+      summary: Agregar retiro programado/asignado como parada validando pertenencia a la cooperativa, fecha operativa y maxLoadKg
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Parada agregada }
+        "422": { description: Capacidad máxima excedida o ventana fuera del día operativo }
+  /api/v1/routes/{id}/reorder:
+    post:
+      summary: Reordenar paradas de un recorrido (manual o tras confirmar sugerencia heurística opcional)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Paradas reordenadas }
+  /api/v1/routes/{id}/confirm:
+    post:
+      summary: Confirmación explícita de disponibilidad por el recuperador asignado al recorrido
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Disponibilidad registrada }
+        "403": { description: Solo el recuperador asignado puede confirmar }

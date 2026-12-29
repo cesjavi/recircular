@@ -1,9 +1,9 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 2C / P11 (Release Candidate MVP y preparación piloto CABA) — Completado (con revisión P17)  
-**Dictamen:** **GO técnico** para Release Candidate MVP (`AC-01` a `AC-18` verificados, `AC-19` verificado localmente; 0 hallazgos críticos abiertos) / **NO-GO operativo** para piloto público con organizaciones reales hasta completar acuerdos escritos de Fase 0, proyecto Supabase productivo dedicado y corrida remota de GitHub Actions.  
-**Próximo paso recomendado:** Aprobar fase de piloto o confirmar si avanzamos a **P12 — Recurrencias y logística cooperativa** (Fase 3 post-MVP).
+**Fase actual:** Fase 3 / P12 (Recurrencias y logística cooperativa) — Completado (RC MVP desplegado en producción `https://recircular-nu.vercel.app`)  
+**Dictamen MVP:** **GO técnico** para Release Candidate MVP (`AC-01` a `AC-18` y `AC-21` verificados, `AC-19` verificado localmente; 0 hallazgos críticos abiertos) / **NO-GO operativo** para piloto público con organizaciones reales hasta completar acuerdos escritos de Fase 0, proyecto Supabase productivo dedicado y corrida remota de GitHub Actions.  
+**Próximo paso recomendado:** Confirmar si desplegamos P12 a producción y/o avanzamos a **P13 — Trazabilidad de compost y lotes** (Fase 4).
 
 ---
 
@@ -23,7 +23,7 @@
 | P09 | 2B | Recepción, rechazo y trazabilidad MVP | `done` | Migración `13` (`receive_pickup` idempotente reconciliando `reserved_kg -> accepted_kg` sin consumir cupo con rechazos y `get_impact_metrics` sin doble conteo ni CO₂ sin respaldo), endpoints `POST /api/v1/pickups/:id/receive` y `GET /api/v1/impact`, panel de recepción en `/mis-retiros`, dashboard `/impacto` y tests SQL/API. |
 | P10 | 2B | Alertas, outbox, cron, moderación y admin | `done` | Migraciones `14` y `15` (`claim_outbox_batch` con `SKIP LOCKED` + recuperación de locks vencidos, `complete_outbox_item` con backoff exponencial/dead-letter, `moderate_abuse_report`, `consume_rate_limit` y resolución de recursión RLS entre `listings`/`pickups`), logger redactado, adaptador mock de correo sin direcciones/fotos privadas, `POST /api/v1/jobs/dispatch`, `/api/v1/notifications`, `/api/v1/admin/reports` y panel `/admin/moderacion`. |
 | P11 | 2C | Release candidate MVP y preparación piloto CABA | `done` | Auditoría completa `AC-01`..`AC-19`, cero secretos en cliente, 0 hallazgos `anon` en Security Advisors, regresión RLS 15 migraciones aprobada en `recircular-dev`, E2E ampliado (14/14 en 360px y desktop), creados `docs/PILOT.md` y `docs/OPERATIONS.md` con dictamen Go técnico / No-Go operativo explícito. |
-| P12 | 3 | Recurrencias y logística cooperativa | `pending` | Post-MVP. |
+| P12 | 3 | Recurrencias y logística cooperativa | `done` | Migración `16` (`recurring_pickups`, `recurring_pickup_private_locations`, `recurring_occurrences`, `routes`, `route_stops`, 7 RPCs con RLS y `SKIP LOCKED`), heurística opcional `suggestRouteStopOrder`, 6 endpoints `/recurring-pickups/*` y `/routes/*`, integración con `/api/v1/jobs/dispatch`, panel `/rutas` y pruebas en vivo de 2 workers concurrentes (`AC-21`). |
 | P13 | 4 | Trazabilidad de compost y lotes | `pending` | Post-MVP. |
 | P14 | 5 | IA supervisada (feature flag) | `pending` | Post-MVP. |
 | P15 | 5 | Optimización de rutas e impacto | `pending` | Post-MVP. |
@@ -59,12 +59,25 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 | AC-18 | Pruebas negativas RLS y Storage pasan incluso si se llaman APIs de Supabase directamente. | P02 / P03 / P06 / P08 / P10 | `verified` | Verificado de punta a punta en vivo en `recircular-dev` a través de las 15 migraciones: suite `supabase/tests/rls_and_constraints.sql` (Tests 1–11), suites P08–P10 en vivo (`authenticated` bloqueado en `claim_outbox_batch`/`expire_stale_records`, usuario común bloqueado en `moderate_abuse_report`, no-operador bloqueado en `receive_pickup`, no-asignado bloqueado en `collect_pickup`, bucket privado `listing-photos`, corrección de recursión RLS en Migración 15) y Security Advisors con **0 hallazgos `anon`** en nuestras RPCs. |
 | AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `in_progress` | Suite local completa verificada para RC MVP (`npm run lint`, `typecheck`, `test` 95/95, `build` 58 rutas, `test:e2e` 14/14 en `mobile-360` y `desktop-chromium`), 15 migraciones aplicadas en `recircular-dev`, concurrencia real en 2 conexiones (reservas + outbox) y runbooks `docs/PILOT.md` + `docs/OPERATIONS.md`. Único pendiente externo para cerrar 100%: ejecución remota del workflow `.github/workflows/ci.yml` al conectar repositorio Git remoto y proyecto Supabase productivo dedicado. |
 | AC-20 | Lote no consume más kg de los aceptados; distribución no excede salida medida. | P13 (Fase 4) | `pending` | — |
-| AC-21 | Generación recurrente no duplica publicaciones al reintentar; rutas respetan ventanas. | P12 (Fase 3) | `pending` | — |
+| AC-21 | Generación recurrente no duplica publicaciones al reintentar; rutas respetan ventanas. | P12 (Fase 3) | `verified` | Verificado en vivo en `recircular-dev` (`ALL_P12_RECURRING_AND_ROUTES_SQL_TESTS_PASSED` + ejecución paralela real de 2 workers `generate_recurring_occurrences_batch` generando ocurrencias distintas por `UNIQUE (recurring_id, scheduled_for)` y `SKIP LOCKED` sin duplicados; limpieza completa de fixtures temporales), validación de zona horaria/pausa/capacidad `max_load_kg`/ventana operativa/confirmación del recuperador, heurística opcional `heuristic.test.ts` y API `recurring-and-routes.test.ts`. |
 | AC-22 | Propuesta IA no cambia categoría automáticamente ni autoriza material; revisión humana y opción manual. | P14 (Fase 5) | `pending` | — |
 
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — Despliegue Producción RC MVP + P12: Recurrencias y logística cooperativa (Fase 3)
+- **Qué se realizó:**
+  - Despliegue a producción en Vercel (`https://recircular-nu.vercel.app`, build `dpl_CMEwnrKnBxqt5H4eoaJSigb7XKRM`) del Release Candidate MVP (P07–P11) con verificación en vivo de rutas públicas (`/api/healthz`, `/api/v1/materials`, `/api/v1/listings`, `/mapa`, `/impacto`, `/mis-retiros`, `/admin/moderacion`) y bloqueo en rutas privadas (`/api/v1/pickups`, `/api/v1/notifications`, `/api/v1/impact` → `401`; `/api/v1/jobs/dispatch` → `503` sin `CRON_SECRET`).
+  - Migración `20261229050000_16_phase3_recurring_and_routes.sql` aplicada en `recircular-dev`: tablas `recurring_pickups`, `recurring_pickup_private_locations`, `recurring_occurrences` (`UNIQUE (recurring_id, scheduled_for)`), `routes` (con `max_load_kg >= planned_load_kg` y `collector_availability_confirmed`) y `route_stops` (con `UNIQUE (route_id, stop_order) DEFERRABLE`), RLS estricto y 7 RPCs (`create_recurring_pickup`, `update_recurring_pickup_state`, `generate_recurring_occurrences_batch` exclusivo `service_role` con `FOR UPDATE SKIP LOCKED`, `create_cooperative_route`, `add_route_stop`, `reorder_route_stops`, `confirm_route_availability`).
+  - Regeneración de tipos `src/types/database.ts`, esquemas Zod + DTOs (`src/lib/validation/routes.ts`), heurística opcional no intrusiva (`src/features/routes/heuristic.ts`, `advisoryOnly: true`), 6 endpoints `/api/v1/recurring-pickups/*` y `/api/v1/routes/*`, integración por lotes en `src/server/jobs/dispatcher.ts` y `/api/v1/jobs/dispatch`, y panel coordinador/recuperador `/rutas` (`src/features/routes/routes-workspace.tsx`, enlazado desde `/mis-retiros`).
+- **Qué se verificó (evidencia real ejecutada):**
+  - Live SQL en `recircular-dev` (`ROLLBACK`): `ALL_P12_RECURRING_AND_ROUTES_SQL_TESTS_PASSED` (programación en zona local + UTC, cambio de zona/ventana, pausa/reanudación, bloqueo de `authenticated` en generador batch, reintentos sin duplicados, exceso de `max_load_kg`, confirmación exclusiva del recuperador y aislamiento RLS entre cooperativas).
+  - Prueba real de 2 workers concurrentes (`generate_recurring_occurrences_batch`) en `recircular-dev` verificando ocurrencias con `scheduled_for` distintos y cero publicaciones duplicadas (fixtures temporales eliminadas al finalizar).
+  - Security Advisors: **0 hallazgos `anon`** en las 7 nuevas RPCs de P12.
+  - `npm run lint`, `npm run typecheck`, `npm run test` (110/110), `npm run build` y `npm run test:e2e` (14/14 incluyendo `/rutas`, `/api/v1/routes` y `/api/v1/recurring-pickups`).
+- **Siguientes pasos:**
+  1. Confirmar si desplegamos P12 a producción y/o avanzamos a **P13 — Trazabilidad de compost y lotes** (Fase 4).
 
 ### 2026-12-28 — P11 + P17: Release Candidate MVP y preparación del piloto CABA
 - **Qué se realizó:**
