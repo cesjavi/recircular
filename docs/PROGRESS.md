@@ -1,9 +1,9 @@
 # ReCircular — Registro de progreso y criterios de aceptación
 
 **Última actualización:** 2026-12-28  
-**Fase actual:** Fase 4 / P13 (Trazabilidad de compost y lotes) — Completado (P12 desplegado en producción `https://recircular-nu.vercel.app`)  
-**Dictamen MVP:** **GO técnico** para Release Candidate MVP (`AC-01` a `AC-18`, `AC-20` y `AC-21` verificados, `AC-19` verificado localmente; 0 hallazgos críticos abiertos) / **NO-GO operativo** para piloto público con organizaciones reales hasta completar acuerdos escritos de Fase 0, proyecto Supabase productivo dedicado y corrida remota de GitHub Actions.  
-**Próximo paso recomendado:** Confirmar si desplegamos P13 a producción y/o avanzamos a **P14 — IA supervisada detrás de feature flag** (Fase 5).
+**Fase actual:** Fase 5 / P14 (IA supervisada detrás de feature flag) — Completado (`AC-01` a `AC-22` verificados; `AC-19` verificado localmente)  
+**Dictamen MVP:** **GO técnico** para Release Candidate MVP (`AC-01` a `AC-18`, `AC-20`, `AC-21` y `AC-22` verificados, `AC-19` verificado localmente; 0 hallazgos críticos abiertos) / **NO-GO operativo** para piloto público con organizaciones reales hasta completar acuerdos escritos de Fase 0, proyecto Supabase productivo dedicado y corrida remota de GitHub Actions.  
+**Próximo paso recomendado:** Avanzar a **P15 — Optimización de rutas e impacto** (Fase 5) o desplegar P13+P14 a Vercel producción.
 
 ---
 
@@ -25,7 +25,7 @@
 | P11 | 2C | Release candidate MVP y preparación piloto CABA | `done` | Auditoría completa `AC-01`..`AC-19`, cero secretos en cliente, 0 hallazgos `anon` en Security Advisors, regresión RLS 15 migraciones aprobada en `recircular-dev`, E2E ampliado (14/14 en 360px y desktop), creados `docs/PILOT.md` y `docs/OPERATIONS.md` con dictamen Go técnico / No-Go operativo explícito. |
 | P12 | 3 | Recurrencias y logística cooperativa | `done` | Migración `16` (`recurring_pickups`, `recurring_pickup_private_locations`, `recurring_occurrences`, `routes`, `route_stops`, 7 RPCs con RLS y `SKIP LOCKED`), heurística opcional `suggestRouteStopOrder`, 6 endpoints `/recurring-pickups/*` y `/routes/*`, integración con `/api/v1/jobs/dispatch`, panel `/rutas` y pruebas en vivo de 2 workers concurrentes (`AC-21`). |
 | P13 | 4 | Trazabilidad de compost y lotes | `done` | Migraciones `17` y `18` (`compost_batches`, `compost_batch_inputs`, `compost_measurements`, `compost_distributions` con RLS y triggers append-only, 6 RPCs transaccionales/idempotentes con bloqueo `FOR UPDATE` y `get_compost_site_mass_balance`), 6 endpoints `/api/v1/compost-batches/*` incluyendo exportación CSV sanitizada, panel operador `/lotes` y pruebas en vivo de concurrencia (`AC-20` y `AC-14`). |
-| P14 | 5 | IA supervisada (feature flag) | `pending` | Post-MVP. |
+| P14 | 5 | IA supervisada (feature flag) | `done` | Feature flag apagado por defecto (`AI_ASSIST_ENABLED=false` / `NEXT_PUBLIC_AI_ASSIST_ENABLED=false`), adaptador opcional `runSupervisedAiTriage` con minimización de datos (solo fotos `sanitized/*.webp`), consentimiento explícito, timeout, validación de esquema, fallback manual, rate limit persistente (`POST /api/v1/ai/triage`), panel opcional en `/publicar`, harness de evaluación (`evaluateTriageDataset`) y `docs/AI_GOVERNANCE.md` (`AC-22`). |
 | P15 | 5 | Optimización de rutas e impacto | `pending` | Post-MVP. |
 | P16 | 6 | Sostenibilidad, hardening y expansión | `pending` | Post-MVP. |
 | P17 | Todas | Revisión crítica aplicada a cada fase | `in_progress` | Revisión crítica aplicada a Fases 1–2C (MVP): corregidos triggers `SECURITY DEFINER` (Migración 05), revocación `anon` en RPCs (Migraciones 07–14), worker de MapLibre v6 en Turbopack y recursión RLS entre `listings`/`pickups` (Migración 15). Sin fallos críticos abiertos en MVP. |
@@ -60,11 +60,23 @@ Regla: ningún criterio puede pasar a `verified` sin evidencia reproducible ejec
 | AC-19 | Build, lint, typecheck, unit/integration/E2E y migraciones reproducibles en CI con entornos aislados. | P01 / P02 / P11 | `in_progress` | Suite local completa verificada para RC MVP (`npm run lint`, `typecheck`, `test` 95/95, `build` 58 rutas, `test:e2e` 14/14 en `mobile-360` y `desktop-chromium`), 15 migraciones aplicadas en `recircular-dev`, concurrencia real en 2 conexiones (reservas + outbox) y runbooks `docs/PILOT.md` + `docs/OPERATIONS.md`. Único pendiente externo para cerrar 100%: ejecución remota del workflow `.github/workflows/ci.yml` al conectar repositorio Git remoto y proyecto Supabase productivo dedicado. |
 | AC-20 | Lote no consume más kg de los aceptados; distribución no excede salida medida. | P13 (Fase 4) | `verified` | Verificado en vivo en `recircular-dev` (`ALL_P13_COMPOST_BATCHES_SQL_TESTS_PASSED` + prueba paralela real de 2 conexiones simultáneas compitiendo por un lote de `8 kg` con dos entregas de `5 kg`: conexión A confirmó `5 kg`, conexión B recibió `22023 DISTRIBUTION_EXCEEDS_OUTPUT`), bloqueo de sobre-asignación por recepción (`RECEPTION_ALLOCATION_EXCEEDED`), correcciones auditadas con motivo obligatorio (`AUDIT_REASON_REQUIRED`), inmutabilidad append-only y tests API `compost-batches.test.ts`. |
 | AC-21 | Generación recurrente no duplica publicaciones al reintentar; rutas respetan ventanas. | P12 (Fase 3) | `verified` | Verificado en vivo en `recircular-dev` (`ALL_P12_RECURRING_AND_ROUTES_SQL_TESTS_PASSED` + ejecución paralela real de 2 workers `generate_recurring_occurrences_batch` generando ocurrencias distintas por `UNIQUE (recurring_id, scheduled_for)` y `SKIP LOCKED` sin duplicados; limpieza completa de fixtures temporales), validación de zona horaria/pausa/capacidad `max_load_kg`/ventana operativa/confirmación del recuperador, heurística opcional `heuristic.test.ts` y API `recurring-and-routes.test.ts`. |
-| AC-22 | Propuesta IA no cambia categoría automáticamente ni autoriza material; revisión humana y opción manual. | P14 (Fase 5) | `pending` | — |
+| AC-22 | Propuesta IA no cambia categoría automáticamente ni autoriza material; revisión humana y opción manual. | P14 (Fase 5) | `verified` | Verificado en `src/server/ai/triage-and-eval.test.ts` (garantías `autoApplied=false`, `autoAuthorized=false`, `userBlocked=false`, `humanReviewRequired=true`, abstención ante contaminantes, degradación `fallback_manual` en crash/timeout/esquema malformado y harness de evaluación con matriz de confusión + 0 falsos aceptados críticos), `src/app/api/v1/ai-triage.test.ts` (flag apagado `503`, rate limit `429`, foto no saneada `422`) y `src/features/listings/ai-triage-panel.test.tsx` (la UI jamás muta la categoría sin clic manual explícito). |
 
 ---
 
 ## 3. Bitácora de ejecución
+
+### 2026-12-28 — P14: IA supervisada detrás de feature flag (Fase 5)
+- **Qué se realizó:**
+  - Feature flags desactivados por defecto en `src/lib/env/public.ts`, `src/lib/env/server.ts` y `.env.example` (`NEXT_PUBLIC_AI_ASSIST_ENABLED=false`, `AI_ASSIST_ENABLED=false`, `AI_PROVIDER=disabled`, `AI_TIMEOUT_MS=4000`, `AI_MAX_IMAGE_BYTES=2097152`), sin proveedores externos pagos habilitados.
+  - Adaptador supervisado en `src/server/ai/triage-adapter.ts` (`runSupervisedAiTriage`, `MockAiTriageProvider`, `aiTriageRequestSchema`, `aiProviderRawOutputSchema`) exigiendo consentimiento explícito (`consentGranted: true`), solo fotos saneadas sin EXIF (`sanitized/*.webp`), cero PII/domicilios, abstención por baja confianza o contaminantes, timeout estricto y degradación `fallback_manual`.
+  - Harness de evaluación reproducible en `src/server/ai/evaluation.ts` (`evaluateTriageDataset`) calculando matriz de confusión, falsos aceptados/rechazos por clase, `criticalContaminantFalseAccepts`, `contaminantWarningRecall`, tasa de abstención y exactitud cubierta etiquetada por scope (sin inventar accuracy).
+  - Endpoint `POST /api/v1/ai/triage` (`src/app/api/v1/ai/triage/route.ts`) con CSRF, autenticación, rate limit persistente (`consume_rate_limit`), validación de `listing_photos.moderation_status = 'ready'` y filtrado contra catálogo habilitado.
+  - Componente opcional `src/features/listings/ai-triage-panel.tsx` integrado en `/publicar` (invisible cuando el flag está apagado; nunca cambia la categoría hasta confirmación humana explícita) y gobernanza documentada en `docs/AI_GOVERNANCE.md` + `docs/openapi.yaml`.
+- **Qué se verificó (evidencia real ejecutada):**
+  - `npm run lint` (0 errores/0 warnings), `npm run typecheck` (0), `npm run test` (28 archivos, 126/126 incluyendo `triage-and-eval.test.ts`, `ai-triage.test.ts` y `ai-triage-panel.test.tsx`), `npm run build` (73 rutas + Proxy) y `npm run test:e2e` (14/14 incluyendo `/api/v1/ai/triage`).
+- **Siguientes pasos:**
+  1. Avanzar a **P15 — Optimización de rutas e impacto** (Fase 5).
 
 ### 2026-12-28 — Despliegue Producción P12 + P13: Trazabilidad de compost y lotes (Fase 4)
 - **Qué se realizó:**

@@ -676,7 +676,7 @@ Actuá como revisor crítico. Leé ROADMAP, AGENTS, PROGRESS y el diff de la fas
 - [x] P11 Release MVP / aprobación del piloto (GO técnico RC; NO-GO operativo hasta acuerdos Fase 0 y Supabase prod dedicado)
 - [x] P12 Logística y recurrencias
 - [x] P13 Trazabilidad de compost
-- [ ] P14 IA supervisada
+- [x] P14 IA supervisada
 - [ ] P15 Rutas e impacto
 - [ ] P16 Sostenibilidad y expansión
 - [x] P17 Revisiones aplicadas a Fases 1 y 2 (MVP)

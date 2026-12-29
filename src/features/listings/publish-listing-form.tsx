@@ -2,12 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import { ShieldIcon } from "@/components/icons";
+import { AiTriagePanel } from "@/features/listings/ai-triage-panel";
 import type { ListingPublicDto, MaterialDto } from "@/lib/validation/listings";
 import type { ListingSourceType, MaterialStream } from "@/types";
 
 interface PublishListingFormProps {
   materials: MaterialDto[];
   isAuthenticated: boolean;
+  aiAssistEnabled?: boolean;
 }
 
 const STREAM_LABELS: Record<MaterialStream, string> = {
@@ -27,6 +29,7 @@ function defaultDateTimeLocal(hoursFromNow: number): string {
 export function PublishListingForm({
   materials,
   isAuthenticated,
+  aiAssistEnabled = false,
 }: PublishListingFormProps) {
   const [stream, setStream] = useState<MaterialStream>("organic");
   const filteredMaterials = materials.filter((m) => m.stream === stream);
@@ -250,6 +253,21 @@ export function PublishListingForm({
             className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3.5 text-sm"
           />
         </div>
+
+        <AiTriagePanel
+          enabled={aiAssistEnabled}
+          isAuthenticated={isAuthenticated}
+          title={title}
+          description={description}
+          declaredMaterialCode={materialCode}
+          materials={materials}
+          onUserConfirmSuggestion={(suggestedCode) => {
+            const target = materials.find((m) => m.code === suggestedCode);
+            if (!target) return;
+            setStream(target.stream);
+            setMaterialCode(target.code);
+          }}
+        />
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">

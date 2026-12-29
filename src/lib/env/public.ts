@@ -14,11 +14,18 @@ const optionalNonEmpty = z
   .trim()
   .transform((value) => (value === "" ? undefined : value));
 
+const optionalBooleanFlag = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => value === "true");
+
 export const publicEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: optionalUrl,
   NEXT_PUBLIC_SUPABASE_URL: optionalUrl,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalNonEmpty,
   NEXT_PUBLIC_MAP_STYLE_URL: optionalUrl,
+  NEXT_PUBLIC_AI_ASSIST_ENABLED: optionalBooleanFlag,
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -30,6 +37,7 @@ export function parsePublicEnv(
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_MAP_STYLE_URL: process.env.NEXT_PUBLIC_MAP_STYLE_URL,
+    NEXT_PUBLIC_AI_ASSIST_ENABLED: process.env.NEXT_PUBLIC_AI_ASSIST_ENABLED,
   }
 ): PublicEnv {
   const parsed = publicEnvSchema.safeParse({
@@ -38,6 +46,7 @@ export function parsePublicEnv(
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
       source.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
     NEXT_PUBLIC_MAP_STYLE_URL: source.NEXT_PUBLIC_MAP_STYLE_URL ?? "",
+    NEXT_PUBLIC_AI_ASSIST_ENABLED: source.NEXT_PUBLIC_AI_ASSIST_ENABLED ?? "false",
   });
 
   if (!parsed.success) {

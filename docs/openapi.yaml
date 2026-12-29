@@ -817,3 +817,13 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         "200": { description: Archivo text/csv sin PII ni domicilios privados }
+  /api/v1/ai/triage:
+    post:
+      summary: Asistencia opcional supervisada por IA detrás de feature flag (nunca certifica ni cambia categoría automáticamente — AC-22)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Sugerencia orientativa, abstención o degradación segura fallback_manual }
+        "400": { description: Falta consentimiento explícito o entrada inválida }
+        "422": { description: Foto no saneada o aún pending_sanitization }
+        "429": { description: Rate limit persistente excedido (continuar manualmente) }
+        "503": { description: Feature flag desactivado (AI_ASSIST_DISABLED) }

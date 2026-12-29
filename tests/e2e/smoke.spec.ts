@@ -81,6 +81,11 @@ test("endpoints privados y cron rechazan acceso anónimo sin filtrar PII", async
 
   const exportRes = await request.get("/api/v1/compost-batches/export");
   expect([401, 503]).toContain(exportRes.status());
+
+  const aiRes = await request.post("/api/v1/ai/triage", {
+    data: { consentGranted: true, title: "Borra de café" },
+  });
+  expect([401, 403, 503]).toContain(aiRes.status());
 });
 
 test("navegación con teclado y enlace de salto al contenido principal", async ({

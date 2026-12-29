@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublishListingForm } from "@/features/listings/publish-listing-form";
+import { parsePublicEnv } from "@/lib/env/public";
 import { getRequestAuthContext } from "@/lib/http/auth";
 import { toMaterialDto } from "@/lib/http/listing-mappers";
 import type { MaterialDto } from "@/lib/validation/listings";
@@ -61,6 +62,7 @@ export default async function PublishPage() {
   }
 
   const isAuthenticated = Boolean(ctx?.user);
+  const aiAssistEnabled = parsePublicEnv().NEXT_PUBLIC_AI_ASSIST_ENABLED;
 
   return (
     <div className="space-y-6">
@@ -91,6 +93,7 @@ export default async function PublishPage() {
       <PublishListingForm
         materials={materials}
         isAuthenticated={isAuthenticated}
+        aiAssistEnabled={aiAssistEnabled}
       />
     </div>
   );

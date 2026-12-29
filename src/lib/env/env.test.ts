@@ -77,6 +77,7 @@ describe("aislamiento de secretos en componentes cliente", () => {
       "CRON_SECRET",
       "DATABASE_URL",
       "EMAIL_PROVIDER_API_KEY",
+      "AI_PROVIDER_API_KEY",
     ];
 
     const collectFiles = (dir: string): string[] => {
