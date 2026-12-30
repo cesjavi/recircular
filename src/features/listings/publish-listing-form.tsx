@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { ShieldIcon, StreamIcon } from "@/components/icons";
+import { AddressSearch } from "@/features/listings/address-search";
 import { AiTriagePanel } from "@/features/listings/ai-triage-panel";
 import { LocationPickerMap } from "@/features/map/location-picker-map";
 import type { ListingPublicDto, MaterialDto } from "@/lib/validation/listings";
@@ -365,6 +366,14 @@ export function PublishListingForm({
               className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3.5 text-sm"
             />
           </div>
+
+          <AddressSearch
+            address={address}
+            onSelect={(location) => {
+              setLat(String(location.lat));
+              setLon(String(location.lon));
+            }}
+          />
 
           <div className="space-y-2">
             <p className="text-sm font-medium">Punto de entrega en el mapa *</p>

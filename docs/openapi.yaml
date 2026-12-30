@@ -216,6 +216,23 @@ paths:
           schema: { type: string, maxLength: 80 }
       responses:
         "200": { description: Candidatos de zona aproximada (sin domicilios particulares) }
+  /api/v1/geo/address:
+    post:
+      summary: Búsqueda de direcciones de CABA vía Georef (ADR 0003), solo con sesión
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address: { type: string, minLength: 4, maxLength: 240 }
+      responses:
+        "200": { description: Hasta 5 candidatos con etiqueta y coordenadas }
+        "401": { description: Sin sesión }
+        "503": { description: Georef no disponible }
   /api/v1/listings:
     get:
       summary: Listado y búsqueda espacial PostGIS sanitizada (ST_DWithin/ST_Distance exclusivamente sobre public_location)
