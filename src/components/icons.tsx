@@ -1,5 +1,6 @@
 import type { SVGProps } from "react";
 import type { NavIconKey } from "@/lib/navigation";
+import type { MaterialStream } from "@/types";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -175,6 +176,42 @@ export function ListIcon({ className = "h-5 w-5", ...props }: IconProps) {
         strokeWidth="1.8"
         strokeLinecap="round"
       />
+    </svg>
+  );
+}
+
+const STREAM_ICON_PATHS: Record<MaterialStream, string[]> = {
+  // Hoja: orgánicos.
+  organic: ["M5 19C5 10 11 5 20 4c0 10-5 15-12 15H5Z", "M5 20c2-5 5-8 10-11"],
+  // Botella: reciclables secos.
+  dry: ["M10 3h4v4l2 3v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10l2-3V3Z", "M8 14h8"],
+  // Silla: objetos reutilizables.
+  reuse: ["M7 3v10M17 3v10M7 7h10", "M5 13h14v3H5zM7 16v5M17 16v5"],
+};
+
+/** Ícono decorativo por corriente; siempre acompañado de texto visible. */
+export function StreamIcon({
+  stream,
+  className = "h-5 w-5",
+}: {
+  stream: MaterialStream;
+  className?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      data-stream={stream}
+      className={className}
+    >
+      {STREAM_ICON_PATHS[stream].map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   );
 }

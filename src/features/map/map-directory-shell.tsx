@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ListIcon, NavIcon, ShieldIcon } from "@/components/icons";
+import { ListIcon, NavIcon, ShieldIcon, StreamIcon } from "@/components/icons";
 import type { MatchingResultDto } from "@/features/matching/engine";
 import {
   CABA_NEIGHBORHOOD_PRESETS,
@@ -422,7 +422,9 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex rounded-full bg-[var(--color-sage-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-compost)]">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-sage-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-compost)]">
+                        <StreamIcon stream={item.stream} className="h-4 w-4 shrink-0" />
+                        <span className="sr-only">{STREAM_LABELS[item.stream]}: </span>
                         {item.materialLabel}
                       </span>
                       <span className="text-xs font-medium text-[var(--color-ink-muted)]">

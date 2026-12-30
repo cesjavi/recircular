@@ -37,7 +37,7 @@ function buildBarriosFallbackGeoJson() {
   };
 }
 
-const FALLBACK_LOCAL_STYLE: StyleSpecification = {
+export const FALLBACK_LOCAL_STYLE: StyleSpecification = {
   version: 8,
   name: "ReCircular CABA Fallback Canvas",
   sources: {

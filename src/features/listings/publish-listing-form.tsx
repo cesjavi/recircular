@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ShieldIcon } from "@/components/icons";
+import { ShieldIcon, StreamIcon } from "@/components/icons";
 import { AiTriagePanel } from "@/features/listings/ai-triage-panel";
+import { LocationPickerMap } from "@/features/map/location-picker-map";
 import type { ListingPublicDto, MaterialDto } from "@/lib/validation/listings";
 import type { ListingSourceType, MaterialStream } from "@/types";
 
@@ -45,8 +46,8 @@ export function PublishListingForm({
     defaultDateTimeLocal(1)
   );
   const [availableTo, setAvailableTo] = useState(() => defaultDateTimeLocal(5));
-  const [lat, setLat] = useState("-34.6220");
-  const [lon, setLon] = useState("-58.4520");
+  const [lat, setLat] = useState("");
+  const [lon, setLon] = useState("");
   const [address, setAddress] = useState("");
   const [pickupNotes, setPickupNotes] = useState("");
   const [safetyAcknowledged, setSafetyAcknowledged] = useState(false);
@@ -55,6 +56,11 @@ export function PublishListingForm({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createdDraft, setCreatedDraft] = useState<ListingPublicDto | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const selectedLocation =
+    lat.trim() !== "" && lon.trim() !== ""
+      ? { lat: Number(lat), lon: Number(lon) }
+      : null;
 
   const handleStreamChange = (nextStream: MaterialStream) => {
     setStream(nextStream);
@@ -75,6 +81,11 @@ export function PublishListingForm({
 
     if (!isAuthenticated) {
       setErrorMessage("Necesitás iniciar sesión para crear una publicación.");
+      return;
+    }
+
+    if (!selectedLocation) {
+      setErrorMessage("Marcá el punto de entrega en el mapa.");
       return;
     }
 
@@ -101,7 +112,7 @@ export function PublishListingForm({
           availableFrom: fromIso,
           availableTo: toIso,
           expiresAt: expiresIso,
-          location: { lat: Number(lat), lon: Number(lon) },
+          location: selectedLocation,
           address: address.trim(),
           pickupNotes: pickupNotes.trim() || undefined,
           ...(sourceType === "street_report" ? { safetyAcknowledged } : {}),
@@ -165,12 +176,13 @@ export function PublishListingForm({
             role="tab"
             aria-selected={stream === item}
             onClick={() => handleStreamChange(item)}
-            className={`min-h-11 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition-colors sm:text-sm ${
+            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition-colors sm:text-sm ${
               stream === item
                 ? "border-[var(--color-compost)] bg-[var(--color-compost)] text-white"
                 : "border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-sage-soft)]"
             }`}
           >
+            <StreamIcon stream={item} className="h-5 w-5 shrink-0" />
             {STREAM_LABELS[item]}
           </button>
         ))}
@@ -277,7 +289,7 @@ export function PublishListingForm({
             <input
               id="pub-kg"
               type="number"
-              step="0.5"
+              step="0.1"
               min="0.1"
               max="10000"
               required={stream === "organic"}
@@ -354,36 +366,56 @@ export function PublishListingForm({
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label htmlFor="pub-lat" className="block text-xs font-medium">
-                Latitud aproximada (CABA)
-              </label>
-              <input
-                id="pub-lat"
-                type="number"
-                step="0.0001"
-                required
-                value={lat}
-                onChange={(e) => setLat(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3 text-sm"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="pub-lon" className="block text-xs font-medium">
-                Longitud aproximada (CABA)
-              </label>
-              <input
-                id="pub-lon"
-                type="number"
-                step="0.0001"
-                required
-                value={lon}
-                onChange={(e) => setLon(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3 text-sm"
-              />
-            </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Punto de entrega en el mapa *</p>
+            <p className="text-xs text-[var(--color-ink-muted)]">
+              Tocá el mapa o arrastrá el marcador. El público solo ve una zona aproximada de 500 m.
+            </p>
+            <LocationPickerMap
+              value={selectedLocation}
+              onChange={(location) => {
+                setLat(String(location.lat));
+                setLon(String(location.lon));
+              }}
+            />
+            <p role="status" className="text-xs font-medium text-[var(--color-compost)]">
+              {selectedLocation ? "Punto marcado." : "Todavía no marcaste un punto."}
+            </p>
           </div>
+
+          <details className="text-xs">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium">
+              Cargar coordenadas a mano
+            </summary>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label htmlFor="pub-lat" className="block text-xs font-medium">
+                  Latitud (CABA)
+                </label>
+                <input
+                  id="pub-lat"
+                  type="number"
+                  step="any"
+                  value={lat}
+                  onChange={(e) => setLat(e.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="pub-lon" className="block text-xs font-medium">
+                  Longitud (CABA)
+                </label>
+                <input
+                  id="pub-lon"
+                  type="number"
+                  step="any"
+                  value={lon}
+                  onChange={(e) => setLon(e.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3 text-sm"
+                />
+              </div>
+            </div>
+          </details>
 
           <div className="space-y-1.5">
             <label htmlFor="pub-notes" className="block text-sm font-medium">
