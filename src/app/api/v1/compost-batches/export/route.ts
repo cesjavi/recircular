@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getRequestAuthContext } from "@/lib/http/auth";
 import { jsonError, jsonFromDatabaseError } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
 import { uuidSchema } from "@/lib/validation/auth-orgs";
@@ -8,6 +7,7 @@ import {
   toCompostBatchDto,
   type RawBatchRow,
 } from "@/lib/validation/compost-batches";
+import { requireUser } from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -18,18 +18,13 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: NextRequest) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "DATA_NOT_CONFIGURED",
-      "El servicio de exportación no está configurado.",
-      requestId
-    );
-  }
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "El servicio de exportación no está configurado."
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
   const rawSiteId = request.nextUrl.searchParams.get("siteId");
   let siteId: string | undefined;

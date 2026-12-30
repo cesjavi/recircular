@@ -7,6 +7,8 @@ import { STREAM_ICON_PATHS, StreamIcon } from "@/components/icons";
 import { CABA_BARRIO_POLYGONS } from "@/lib/geo/caba-barrios";
 import type { LatLon } from "@/lib/geo/public-grid";
 import type { ListingPublicDto } from "@/lib/validation/listings";
+import { STREAM_VISUALS } from "@/components/ui/stream-styles";
+import { EARTH_MEAN_RADIUS_M } from "@/lib/geo/public-grid";
 
 interface MapLibreCanvasProps {
   center: LatLon;
@@ -78,9 +80,8 @@ export const FALLBACK_LOCAL_STYLE: StyleSpecification = {
 
 function buildRadiusCircleGeoJson(center: LatLon, radiusM: number) {
   const steps = 64;
-  const earthRadiusM = 6_371_000;
   const latRad = (center.lat * Math.PI) / 180;
-  const dLat = (radiusM / earthRadiusM) * (180 / Math.PI);
+  const dLat = (radiusM / EARTH_MEAN_RADIUS_M) * (180 / Math.PI);
   const dLon = dLat / Math.max(Math.cos(latRad), 0.01);
 
   const ring: [number, number][] = [];
@@ -329,10 +330,10 @@ export function MapLibreCanvas({
               "match",
               ["get", "stream"],
               "organic",
-              "#255C43",
+              STREAM_VISUALS.organic.hex,
               "dry",
-              "#2C5E7A",
-              "#A94E30",
+              STREAM_VISUALS.dry.hex,
+              STREAM_VISUALS.reuse.hex,
             ],
             "circle-radius": ["case", ["==", ["get", "selected"], 1], 17, 14],
             "circle-stroke-width": 2.5,
@@ -483,8 +484,8 @@ export function MapLibreCanvas({
       zoom: zoomForRadius(radiusM),
       duration: 350,
     });
-    if (!map.isStyleLoaded()) return;
-
+    // Las fuentes solo existen tras `style.load`; `isStyleLoaded()` además es
+    // falso mientras cargan teselas y descartaba la actualización.
     const radiusSrc = map.getSource("search-radius") as
       | { setData?: (data: ReturnType<typeof buildRadiusCircleGeoJson>) => void }
       | undefined;
@@ -498,7 +499,7 @@ export function MapLibreCanvas({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map) return;
     const source = map.getSource("listings") as
       | { setData?: (data: ReturnType<typeof buildListingsGeoJson>) => void }
       | undefined;
@@ -524,21 +525,15 @@ export function MapLibreCanvas({
         className="h-80 w-full overflow-hidden rounded-xl border border-[var(--color-sage-border)] sm:h-96"
       />
       <ul aria-label="Referencias del mapa" className="flex flex-wrap gap-3 text-xs">
-        {(
-          [
-            ["organic", "Orgánicos", "#255C43"],
-            ["dry", "Reciclables secos", "#2C5E7A"],
-            ["reuse", "Objetos reutilizables", "#A94E30"],
-          ] as const
-        ).map(([stream, label, color]) => (
+        {(["organic", "dry", "reuse"] as const).map((stream) => (
           <li key={stream} className="inline-flex items-center gap-1.5">
             <span
               className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white"
-              style={{ backgroundColor: color }}
+              style={{ backgroundColor: STREAM_VISUALS[stream].hex }}
             >
               <StreamIcon stream={stream} className="h-4 w-4" />
             </span>
-            {label}
+            {stream === "organic" ? "Orgánicos" : STREAM_VISUALS[stream].label}
           </li>
         ))}
       </ul>

@@ -1,10 +1,9 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { searchCabaAddress } from "@/lib/geo/georef";
-import { getRequestAuthContext } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import { jsonError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
+import { rejectCrossOrigin, requireUser } from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -16,28 +15,15 @@ const bodySchema = z
 export async function POST(request: NextRequest) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "DATA_NOT_CONFIGURED",
-      "La búsqueda de direcciones no está configurada en este entorno.",
-      requestId
-    );
-  }
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "La búsqueda de direcciones no está configurada en este entorno."
+  );
+  if (!auth.ok) return auth.response;
 
   let body: unknown;
   try {

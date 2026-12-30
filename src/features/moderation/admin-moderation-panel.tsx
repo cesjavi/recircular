@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useApiAction } from "@/lib/client/use-api-action";
 
 export interface AdminReportRowDto {
   id: string;
@@ -25,11 +26,14 @@ export function AdminModerationPanel({
 }: AdminModerationPanelProps) {
   const [reports, setReports] = useState(initialReports);
   const [notesById, setNotesById] = useState<Record<string, string>>({});
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "error";
     text: string;
   } | null>(null);
+  const { busyId, run } = useApiAction({
+    onStart: () => setFeedback(null),
+    onError: (text) => setFeedback({ type: "error", text }),
+  });
 
   const openCount = reports.filter((r) => r.status === "open").length;
   const resolvedCount = reports.filter((r) => r.status === "resolved").length;
@@ -49,51 +53,31 @@ export function AdminModerationPanel({
       return;
     }
 
-    setBusyId(reportId);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/v1/admin/reports/${reportId}/resolve`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status,
-          resolutionNotes,
-          hideListing,
-        }),
-      });
-      const json = (await res.json()) as {
-        data?: { listingStatus?: string };
-        error?: { message?: string };
-      };
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: json.error?.message ?? "No se pudo registrar la moderación.",
-        });
-        return;
-      }
+    const json = await run<{ data?: { listingStatus?: string } }>(reportId, {
+      url: `/api/v1/admin/reports/${reportId}/resolve`,
+      body: { status, resolutionNotes, hideListing },
+      fallbackError: "No se pudo registrar la moderación.",
+    });
+    if (!json) return;
 
-      setReports((prev) =>
-        prev.map((r) =>
-          r.id === reportId
-            ? {
-                ...r,
-                status,
-                resolutionNotes,
-                listingStatus: json.data?.listingStatus ?? r.listingStatus,
-              }
-            : r
-        )
-      );
-      setFeedback({
-        type: "ok",
-        text: hideListing
-          ? "Reporte resuelto, publicación ocultada y auditoría registrada."
-          : "Resolución auditada registrada correctamente.",
-      });
-    } finally {
-      setBusyId(null);
-    }
+    setReports((prev) =>
+      prev.map((r) =>
+        r.id === reportId
+          ? {
+              ...r,
+              status,
+              resolutionNotes,
+              listingStatus: json.data?.listingStatus ?? r.listingStatus,
+            }
+          : r
+      )
+    );
+    setFeedback({
+      type: "ok",
+      text: hideListing
+        ? "Reporte resuelto, publicación ocultada y auditoría registrada."
+        : "Resolución auditada registrada correctamente.",
+    });
   };
 
   return (

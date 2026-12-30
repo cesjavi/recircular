@@ -1,6 +1,8 @@
 import sharp, { type Metadata, type OutputInfo } from "sharp";
 
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MiB
+import { MAX_IMAGE_BYTES } from "@/lib/media/limits";
+
+export { MAX_IMAGE_BYTES }; // 10 MiB
 export const MIN_IMAGE_DIMENSION = 16;
 export const MAX_IMAGE_DIMENSION = 8000;
 export const MAX_OUTPUT_DIMENSION = 1600;

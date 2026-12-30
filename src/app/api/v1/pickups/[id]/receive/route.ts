@@ -1,14 +1,17 @@
 import type { NextRequest } from "next/server";
-import { getRequestAuthContext } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import {
   computeIdempotencyPayloadHash,
   extractIdempotencyKey,
 } from "@/lib/http/idempotency";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
-import { uuidSchema } from "@/lib/validation/auth-orgs";
 import { receivePickupSchema } from "@/lib/validation/receptions";
+import {
+  parseId,
+  parseJsonBody,
+  rejectCrossOrigin,
+  requireUser,
+} from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -24,15 +27,8 @@ interface RouteParams {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
   const idem = extractIdempotencyKey(request);
   if (!idem.ok) {
@@ -40,50 +36,24 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   }
 
   const { id } = await params;
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return jsonError(
-      400,
-      "INVALID_ID",
-      "Identificador de retiro inválido.",
-      requestId
-    );
-  }
+  const parsedId = parseId(id, "Identificador de retiro inválido.", requestId);
+  if (!parsedId.ok) return parsedId.response;
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "DATA_NOT_CONFIGURED",
-      "El servicio de recepciones no está configurado en este entorno.",
-      requestId
-    );
-  }
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "El servicio de recepciones no está configurado en este entorno."
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(
-      400,
-      "INVALID_JSON",
-      "El cuerpo debe ser JSON válido.",
-      requestId
-    );
-  }
-
-  const parsed = receivePickupSchema.safeParse(body);
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      "INVALID_INPUT",
-      parsed.error.issues[0]?.message ?? "Datos inválidos para registrar recepción.",
-      requestId
-    );
-  }
+  const parsed = await parseJsonBody(
+    request,
+    receivePickupSchema,
+    "Datos inválidos para registrar recepción.",
+    requestId
+  );
+  if (!parsed.ok) return parsed.response;
 
   const input = parsed.data;
   const payloadHash = computeIdempotencyPayloadHash({

@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { uuidSchema } from "./auth-orgs";
-
-function round3(value: number): number {
-  return Math.round(value * 1000) / 1000;
-}
+import { round3 } from "@/lib/number";
 
 export const receivePickupSchema = z
   .object({

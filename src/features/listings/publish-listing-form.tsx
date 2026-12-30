@@ -9,6 +9,8 @@ import { AiTriagePanel } from "@/features/listings/ai-triage-panel";
 import { LocationPickerMap } from "@/features/map/location-picker-map";
 import type { ListingPublicDto, MaterialDto } from "@/lib/validation/listings";
 import type { ListingSourceType, MaterialStream } from "@/types";
+import { PhotoUploader } from "@/features/listings/photo-uploader";
+import { requestJson } from "@/lib/client/api";
 
 interface PublishListingFormProps {
   materials: MaterialDto[];
@@ -83,6 +85,8 @@ export function PublishListingForm({
   const [createdDraft, setCreatedDraft] = useState<ListingPublicDto | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+
   const selectedLocation =
     lat.trim() !== "" && lon.trim() !== ""
       ? { lat: Number(lat), lon: Number(lon) }
@@ -107,6 +111,34 @@ export function PublishListingForm({
     }
   };
 
+  const toIsoOrEmpty = (value: string) => {
+    const time = new Date(value).getTime();
+    return Number.isNaN(time) ? "" : new Date(time).toISOString();
+  };
+  const toIso = toIsoOrEmpty(availableTo);
+  const payload = {
+    materialCode,
+    title: title.trim(),
+    description: description.trim() || undefined,
+    estimatedKg:
+      stream === "organic" || estimatedKg.trim() !== ""
+        ? Number(estimatedKg)
+        : undefined,
+    sourceType,
+    availableFrom: toIsoOrEmpty(availableFrom),
+    availableTo: toIso,
+    expiresAt: toIso
+      ? new Date(Date.parse(toIso) + 2 * 60 * 60 * 1000).toISOString()
+      : "",
+    location: selectedLocation,
+    address: address.trim(),
+    pickupNotes: pickupNotes.trim() || undefined,
+    ...(sourceType === "street_report" ? { safetyAcknowledged } : {}),
+  };
+  const snapshot = JSON.stringify(payload);
+  const draftIsCurrent = createdDraft !== null && savedSnapshot === snapshot;
+  const hasUnsavedDraft = createdDraft?.status === "draft" && !draftIsCurrent;
+
   const handleCreateDraft = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
@@ -122,77 +154,69 @@ export function PublishListingForm({
       return;
     }
 
-    const fromIso = new Date(availableFrom).toISOString();
-    const toIso = new Date(availableTo).toISOString();
-    const expiresIso = new Date(
-      Date.parse(toIso) + 2 * 60 * 60 * 1000
-    ).toISOString();
+    if (draftIsCurrent) return;
+    // Un borrador anterior sin publicar se reemplaza para no duplicarlo.
+    const replacedId =
+      createdDraft?.status === "draft" ? createdDraft.id : null;
 
     setSubmitting(true);
-    try {
-      const response = await fetch("/api/v1/listings", {
+    const result = await requestJson<{ data?: ListingPublicDto }>(
+      "/api/v1/listings",
+      {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          materialCode,
-          title: title.trim(),
-          description: description.trim() || undefined,
-          estimatedKg:
-            stream === "organic" || estimatedKg.trim() !== ""
-              ? Number(estimatedKg)
-              : undefined,
-          sourceType,
-          availableFrom: fromIso,
-          availableTo: toIso,
-          expiresAt: expiresIso,
-          location: selectedLocation,
-          address: address.trim(),
-          pickupNotes: pickupNotes.trim() || undefined,
-          ...(sourceType === "street_report" ? { safetyAcknowledged } : {}),
-        }),
-      });
-      const json = (await response.json()) as {
-        data?: ListingPublicDto;
-        error?: { message: string };
-      };
-      if (!response.ok || !json.data) {
-        setErrorMessage(
-          json.error?.message ?? "No pudimos crear el borrador."
-        );
-        return;
-      }
-      setCreatedDraft(json.data);
-      setStatusMessage(
-        "Borrador creado con ubicación pública aproximada (grilla de 500 m). Revisalo y publicalo cuando esté listo."
+        body: snapshot,
+      },
+      "No pudimos crear el borrador."
+    );
+    if (!result.ok || !result.body.data) {
+      setErrorMessage(
+        result.ok ? "No pudimos crear el borrador." : result.message
       );
-    } finally {
       setSubmitting(false);
+      return;
     }
+    setCreatedDraft(result.body.data);
+    setSavedSnapshot(snapshot);
+    setStatusMessage(
+      "Borrador creado con ubicación pública aproximada (grilla de 500 m). Revisalo y publicalo cuando esté listo."
+    );
+
+    if (replacedId) {
+      const cancelled = await requestJson(
+        `/api/v1/listings/${replacedId}/cancel`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "Borrador reemplazado tras editarlo." }),
+        },
+        "No pudimos descartar el borrador anterior."
+      );
+      if (!cancelled.ok) setErrorMessage(cancelled.message);
+    }
+    setSubmitting(false);
   };
 
   const handlePublishDraft = async () => {
     if (!createdDraft) return;
     setSubmitting(true);
     setErrorMessage(null);
-    try {
-      const response = await fetch(`/api/v1/listings/${createdDraft.id}/publish`, {
-        method: "POST",
-      });
-      const json = (await response.json()) as {
-        data?: { status: ListingPublicDto["status"] };
-        error?: { message: string };
-      };
-      if (!response.ok || !json.data) {
-        setErrorMessage(json.error?.message ?? "No se pudo publicar.");
-        return;
-      }
-      setCreatedDraft({ ...createdDraft, status: json.data.status });
-      setStatusMessage(
-        "Publicación activa. Solo la ubicación aproximada (500 m) es visible al público."
-      );
-    } finally {
-      setSubmitting(false);
+    const result = await requestJson<{
+      data?: { status: ListingPublicDto["status"] };
+    }>(
+      `/api/v1/listings/${createdDraft.id}/publish`,
+      { method: "POST" },
+      "No se pudo publicar."
+    );
+    setSubmitting(false);
+    if (!result.ok || !result.body.data) {
+      setErrorMessage(result.ok ? "No se pudo publicar." : result.message);
+      return;
     }
+    setCreatedDraft({ ...createdDraft, status: result.body.data.status });
+    setStatusMessage(
+      "Publicación activa. Solo la ubicación aproximada (500 m) es visible al público."
+    );
   };
 
   const streamVisual = STREAM_VISUALS[stream];
@@ -363,7 +387,9 @@ export function PublishListingForm({
             onUserConfirmSuggestion={(suggestedCode) => {
               const target = materials.find((m) => m.code === suggestedCode);
               if (!target) return;
-              setStream(target.stream);
+              // Mismas reglas que al cambiar de pestaña (p. ej. orgánico nunca
+              // puede quedar como reporte en vía pública).
+              if (target.stream !== stream) handleStreamChange(target.stream);
               setMaterialCode(target.code);
             }}
           />
@@ -636,16 +662,31 @@ export function PublishListingForm({
             <AlertBanner tone="success">{statusMessage}</AlertBanner>
           ) : null}
 
+          {draftIsCurrent ? (
+            <PhotoUploader key={createdDraft.id} listingId={createdDraft.id} />
+          ) : hasUnsavedDraft ? (
+            <p className="text-xs text-[var(--color-warning-ink)]">
+              Hay cambios sin guardar. Guardalos antes de publicar; si ya subiste
+              fotos, vas a tener que volver a subirlas.
+            </p>
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="submit"
-              disabled={submitting || !isAuthenticated}
+              disabled={submitting || !isAuthenticated || draftIsCurrent}
               className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[var(--color-compost-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {submitting ? "Guardando..." : "Guardar borrador"}
+              {submitting
+                ? "Guardando..."
+                : draftIsCurrent
+                  ? "Borrador guardado"
+                  : hasUnsavedDraft
+                    ? "Guardar cambios"
+                    : "Guardar borrador"}
             </button>
 
-            {createdDraft && createdDraft.status === "draft" ? (
+            {draftIsCurrent && createdDraft.status === "draft" ? (
               <button
                 type="button"
                 disabled={submitting}

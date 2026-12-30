@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { parseServerEnv } from "@/lib/env/server";
 import type { Database } from "@/types/database";
+import { LISTING_PHOTOS_BUCKET } from "@/lib/supabase/buckets";
 
-export const LISTING_PHOTOS_BUCKET = "listing-photos";
+export { LISTING_PHOTOS_BUCKET };
 
 /**
  * Cliente administrativo acotado exclusivamente al servidor para tareas internas

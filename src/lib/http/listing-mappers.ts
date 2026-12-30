@@ -14,6 +14,7 @@ import type {
   MaterialStream,
   PhotoModerationStatus,
 } from "@/types";
+import type { Database } from "@/types/database";
 
 export interface RawListingRow {
   id: string;
@@ -119,6 +120,42 @@ export function toListingPublicDto(
     availableTo: row.available_to,
     expiresAt: row.expires_at,
     photos,
+    isAuthor,
+    createdAt: row.created_at,
+  };
+}
+
+type ListingRpcRow =
+  Database["public"]["Functions"]["search_public_listings"]["Returns"][number];
+
+/** DTO público desde las filas de las RPC de búsqueda y creación (sin fotos). */
+export function fromListingRpcRow(
+  row: Omit<
+    ListingRpcRow,
+    "approx_distance_m" | "cursor_distance_m" | "author_id" | "ready_photo_count"
+  >,
+  isAuthor: boolean
+): ListingPublicDto {
+  return {
+    id: row.id,
+    materialCode: row.material_code,
+    materialLabel: row.material_label,
+    stream: row.stream,
+    title: row.title,
+    description: row.description,
+    estimatedKg: row.estimated_kg,
+    units: row.units,
+    sourceType: row.source_type,
+    status: row.status,
+    publicLocation: {
+      lat: Number(row.public_lat.toFixed(6)),
+      lon: Number(row.public_lon.toFixed(6)),
+      gridMeters: PUBLIC_GRID_DEFAULT_METERS,
+    },
+    availableFrom: row.available_from,
+    availableTo: row.available_to,
+    expiresAt: row.expires_at,
+    photos: [],
     isAuthor,
     createdAt: row.created_at,
   };

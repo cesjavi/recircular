@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PUBLIC_GRID_DEFAULT_METERS } from "@/lib/geo/public-grid";
+import { round3 } from "@/lib/number";
 
 export const matchingQuerySchema = z.object({
   maxDistanceM: z.coerce.number().int().min(100).max(25_000).default(10_000),
@@ -217,10 +218,6 @@ function clamp(value: number, min: number, max: number): number {
 
 function round4(value: number): number {
   return Math.round(value * 10_000) / 10_000;
-}
-
-function round3(value: number): number {
-  return Math.round(value * 1_000) / 1_000;
 }
 
 function quantizeApproxDistanceM(distanceM: number): number {

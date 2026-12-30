@@ -1,14 +1,14 @@
 import type { NextRequest } from "next/server";
-import {
-  getRequestAuthContext,
-  hasOrgRole,
-  hasPlatformRole,
-} from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
+import { hasOrgRole, hasPlatformRole } from "@/lib/http/auth";
 import { toOrganizationMemberDto } from "@/lib/http/organization-mappers";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
 import { updateMemberSchema, uuidSchema } from "@/lib/validation/auth-orgs";
+import {
+  parseJsonBody,
+  rejectCrossOrigin,
+  requireUser,
+} from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -19,15 +19,8 @@ interface RouteParams {
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
   const { id, userId } = await params;
   const parsedOrgId = uuidSchema.safeParse(id);
@@ -36,19 +29,14 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     return jsonError(400, "INVALID_ID", "Identificador inválido.", requestId);
   }
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "AUTH_NOT_CONFIGURED",
-      "El servicio de datos no está configurado en este entorno.",
-      requestId
-    );
-  }
-
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "El servicio de datos no está configurado en este entorno.",
+    "AUTH_NOT_CONFIGURED"
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
   const canManage =
     hasOrgRole(ctx, parsedOrgId.data, ["owner"]) || hasPlatformRole(ctx, "admin");
@@ -61,22 +49,13 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, "INVALID_JSON", "El cuerpo debe ser JSON válido.", requestId);
-  }
-
-  const parsed = updateMemberSchema.safeParse(body);
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      "INVALID_INPUT",
-      parsed.error.issues[0]?.message ?? "Datos de membresía inválidos.",
-      requestId
-    );
-  }
+  const parsed = await parseJsonBody(
+    request,
+    updateMemberSchema,
+    "Datos de membresía inválidos.",
+    requestId
+  );
+  if (!parsed.ok) return parsed.response;
 
   // Evitar dejar una organización sin ningún propietario activo.
   const removingOwnerPrivilege =

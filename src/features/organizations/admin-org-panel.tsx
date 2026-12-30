@@ -9,6 +9,7 @@ import {
   VERIFICATION_STATUS_META,
 } from "@/components/ui/stream-styles";
 import type { OrganizationPublicDto } from "@/lib/validation/auth-orgs";
+import { useApiAction } from "@/lib/client/use-api-action";
 
 interface AdminOrgPanelProps {
   initialOrganizations: OrganizationPublicDto[];
@@ -23,7 +24,10 @@ export function AdminOrgPanel({
   const [organizations, setOrganizations] = useState(initialOrganizations);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { busyId, run } = useApiAction({
+    onStart: () => setFeedback(null),
+    onError: setFeedback,
+  });
 
   const handleDecision = async (
     orgId: string,
@@ -35,31 +39,18 @@ export function AdminOrgPanel({
       return;
     }
 
-    setBusyId(orgId);
-    setFeedback(null);
-    try {
-      const response = await fetch(`/api/v1/admin/organizations/${orgId}/verify`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, reason }),
-      });
-      const json = (await response.json()) as {
-        data?: OrganizationPublicDto;
-        error?: { message: string };
-      };
-      if (!response.ok || !json.data) {
-        setFeedback(json.error?.message ?? "No se pudo registrar la decisión.");
-        return;
-      }
+    const json = await run<{ data: OrganizationPublicDto }>(orgId, {
+      url: `/api/v1/admin/organizations/${orgId}/verify`,
+      body: { status, reason },
+      fallbackError: "No se pudo registrar la decisión.",
+    });
+    if (!json) return;
 
-      setOrganizations((prev) =>
-        prev.map((org) => (org.id === orgId ? json.data! : org))
-      );
-      setFeedback(`Estado actualizado a "${status}" con registro en auditoría.`);
-      router.refresh();
-    } finally {
-      setBusyId(null);
-    }
+    setOrganizations((prev) =>
+      prev.map((org) => (org.id === orgId ? json.data : org))
+    );
+    setFeedback(`Estado actualizado a "${status}" con registro en auditoría.`);
+    router.refresh();
   };
 
   if (organizations.length === 0) {

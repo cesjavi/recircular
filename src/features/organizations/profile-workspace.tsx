@@ -10,6 +10,8 @@ import type {
   OrganizationMemberDto,
 } from "@/lib/validation/auth-orgs";
 import type { OrganizationMemberRole, OrganizationType } from "@/types";
+import { requestJson } from "@/lib/client/api";
+import { useApiAction } from "@/lib/client/use-api-action";
 
 interface ProfileWorkspaceProps {
   initialMe: MeDto;
@@ -43,19 +45,16 @@ export function ProfileWorkspace({
     initialMe.preferences.emailNotificationsOptIn
   );
   const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
-  const [savingProfile, setSavingProfile] = useState(false);
 
   // Solicitud de nueva organización pendiente
   const [orgName, setOrgName] = useState("");
   const [orgType, setOrgType] = useState<OrganizationType>("business");
   const [orgNeighborhood, setOrgNeighborhood] = useState("");
   const [orgFeedback, setOrgFeedback] = useState<string | null>(null);
-  const [creatingOrg, setCreatingOrg] = useState(false);
 
   // Aceptar invitación por token
   const [inviteTokenInput, setInviteTokenInput] = useState("");
   const [acceptFeedback, setAcceptFeedback] = useState<string | null>(null);
-  const [acceptingInvite, setAcceptingInvite] = useState(false);
 
   // Gestión de miembros por organización seleccionada
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
@@ -66,154 +65,128 @@ export function ProfileWorkspace({
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
   const [memberFeedback, setMemberFeedback] = useState<string | null>(null);
 
+  const profileAction = useApiAction({
+    onStart: () => setProfileFeedback(null),
+    onError: setProfileFeedback,
+  });
+  const orgAction = useApiAction({
+    onStart: () => setOrgFeedback(null),
+    onError: setOrgFeedback,
+  });
+  const inviteAction = useApiAction({
+    onStart: () => setAcceptFeedback(null),
+    onError: setAcceptFeedback,
+  });
+  const memberAction = useApiAction({
+    onStart: () => setMemberFeedback(null),
+    onError: setMemberFeedback,
+  });
+  const savingProfile = profileAction.busyId !== null;
+  const creatingOrg = orgAction.busyId !== null;
+  const acceptingInvite = inviteAction.busyId !== null;
+
+  const reloadMe = async () => {
+    const result = await requestJson<{ data?: MeDto }>("/api/v1/me", {}, "");
+    if (result.ok && result.body.data) setMe(result.body.data);
+    router.refresh();
+  };
+
   const handleSaveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSavingProfile(true);
-    setProfileFeedback(null);
-    try {
-      const response = await fetch("/api/v1/me", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          displayName: displayName.trim(),
-          emailNotificationsOptIn: emailOptIn,
-        }),
-      });
-      const json = (await response.json()) as {
-        data?: MeDto;
-        error?: { message: string };
-      };
-      if (!response.ok || !json.data) {
-        setProfileFeedback(json.error?.message ?? "No pudimos actualizar tu perfil.");
-        return;
-      }
-      setMe(json.data);
-      setProfileFeedback("Perfil actualizado.");
-      router.refresh();
-    } finally {
-      setSavingProfile(false);
-    }
+    const json = await profileAction.run<{ data: MeDto }>("profile", {
+      url: "/api/v1/me",
+      method: "PATCH",
+      body: {
+        displayName: displayName.trim(),
+        emailNotificationsOptIn: emailOptIn,
+      },
+      fallbackError: "No pudimos actualizar tu perfil.",
+    });
+    if (!json) return;
+    setMe(json.data);
+    setProfileFeedback("Perfil actualizado.");
+    router.refresh();
   };
 
   const handleCreateOrganization = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setCreatingOrg(true);
-    setOrgFeedback(null);
-    try {
-      const response = await fetch("/api/v1/organizations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: orgName.trim(),
-          type: orgType,
-          contactPublic: orgNeighborhood.trim()
-            ? { neighborhood: orgNeighborhood.trim() }
-            : {},
-        }),
-      });
-      const json = (await response.json()) as {
-        error?: { message: string };
-      };
-      if (!response.ok) {
-        setOrgFeedback(
-          json.error?.message ?? "No pudimos registrar la solicitud."
-        );
-        return;
-      }
-      setOrgName("");
-      setOrgNeighborhood("");
-      setOrgFeedback(
-        "Organización creada en estado pendiente. Requiere verificación administrativa antes de operar retiros de orgánicos."
-      );
-      const meRes = await fetch("/api/v1/me");
-      if (meRes.ok) {
-        const meJson = (await meRes.json()) as { data?: MeDto };
-        if (meJson.data) setMe(meJson.data);
-      }
-      router.refresh();
-    } finally {
-      setCreatingOrg(false);
-    }
+    const ok = await orgAction.run("org", {
+      url: "/api/v1/organizations",
+      body: {
+        name: orgName.trim(),
+        type: orgType,
+        contactPublic: orgNeighborhood.trim()
+          ? { neighborhood: orgNeighborhood.trim() }
+          : {},
+      },
+      fallbackError: "No pudimos registrar la solicitud.",
+    });
+    if (!ok) return;
+    setOrgName("");
+    setOrgNeighborhood("");
+    setOrgFeedback(
+      "Organización creada en estado pendiente. Requiere verificación administrativa antes de operar retiros de orgánicos."
+    );
+    await reloadMe();
   };
 
   const handleAcceptInvitation = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setAcceptingInvite(true);
-    setAcceptFeedback(null);
-    try {
-      const response = await fetch("/api/v1/organizations/invitations/accept", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: inviteTokenInput.trim() }),
-      });
-      const json = (await response.json()) as { error?: { message: string } };
-      if (!response.ok) {
-        setAcceptFeedback(
-          json.error?.message ?? "No pudimos aceptar la invitación."
-        );
-        return;
-      }
-      setInviteTokenInput("");
-      setAcceptFeedback("Invitación aceptada. Ya figurás en la organización.");
-      const meRes = await fetch("/api/v1/me");
-      if (meRes.ok) {
-        const meJson = (await meRes.json()) as { data?: MeDto };
-        if (meJson.data) setMe(meJson.data);
-      }
-      router.refresh();
-    } finally {
-      setAcceptingInvite(false);
+    const ok = await inviteAction.run("invite", {
+      url: "/api/v1/organizations/invitations/accept",
+      body: { token: inviteTokenInput.trim() },
+      fallbackError: "No pudimos aceptar la invitación.",
+    });
+    if (!ok) return;
+    setInviteTokenInput("");
+    setAcceptFeedback("Invitación aceptada. Ya figurás en la organización.");
+    await reloadMe();
+  };
+
+  const refreshMembers = async (organizationId: string) => {
+    const fallback = "No pudimos cargar los miembros.";
+    const result = await requestJson<{
+      data?: {
+        members: OrganizationMemberDto[];
+        invitations: OrganizationInvitationDto[];
+      };
+    }>(`/api/v1/organizations/${organizationId}/members`, {}, fallback);
+    if (!result.ok || !result.body.data) {
+      setMemberFeedback(result.ok ? fallback : result.message);
+      return;
     }
+    setOrgMembers(result.body.data.members);
+    setOrgInvitations(result.body.data.invitations);
   };
 
   const loadOrgMembers = async (organizationId: string) => {
     setSelectedOrgId(organizationId);
     setIssuedToken(null);
     setMemberFeedback(null);
-    const response = await fetch(`/api/v1/organizations/${organizationId}/members`);
-    const json = (await response.json()) as {
-      data?: {
-        members: OrganizationMemberDto[];
-        invitations: OrganizationInvitationDto[];
-      };
-      error?: { message: string };
-    };
-    if (!response.ok || !json.data) {
-      setMemberFeedback(json.error?.message ?? "No pudimos cargar los miembros.");
-      return;
-    }
-    setOrgMembers(json.data.members);
-    setOrgInvitations(json.data.invitations);
+    await refreshMembers(organizationId);
   };
 
   const handleInviteMember = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedOrgId) return;
-    setMemberFeedback(null);
     setIssuedToken(null);
 
-    const response = await fetch(`/api/v1/organizations/${selectedOrgId}/members`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: inviteEmail.trim(),
-        role: inviteRole,
-      }),
-    });
-    const json = (await response.json()) as {
-      data?: { invitationToken: string };
-      error?: { message: string };
-    };
-    if (!response.ok || !json.data) {
-      setMemberFeedback(json.error?.message ?? "No pudimos crear la invitación.");
-      return;
-    }
+    const json = await memberAction.run<{ data: { invitationToken: string } }>(
+      "member",
+      {
+        url: `/api/v1/organizations/${selectedOrgId}/members`,
+        body: { email: inviteEmail.trim(), role: inviteRole },
+        fallbackError: "No pudimos crear la invitación.",
+      }
+    );
+    if (!json) return;
     setInviteEmail("");
     setIssuedToken(json.data.invitationToken);
     setMemberFeedback(
       "Invitación emitida. Compartí el código solo con el correo invitado (solo se muestra una vez)."
     );
-    await loadOrgMembers(selectedOrgId);
+    // Sin borrar el código recién emitido, que solo se muestra una vez.
+    await refreshMembers(selectedOrgId);
   };
 
   const selectedMembership = me.memberships.find(

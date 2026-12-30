@@ -4,10 +4,10 @@ import { toMaterialDto } from "@/lib/http/listing-mappers";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
 import type { MaterialStream } from "@/types";
+import { ALLOWED_STREAMS } from "@/lib/validation/streams";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_STREAMS = new Set<MaterialStream>(["organic", "dry", "reuse"]);
 
 export async function GET(request: NextRequest) {
   const requestId = createRequestId(request.headers.get("x-request-id"));

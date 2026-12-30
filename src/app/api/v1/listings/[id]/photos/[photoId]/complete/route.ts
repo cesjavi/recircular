@@ -1,6 +1,4 @@
 import type { NextRequest } from "next/server";
-import { getRequestAuthContext } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import {
   ImageSanitizationError,
@@ -12,6 +10,7 @@ import {
   LISTING_PHOTOS_BUCKET,
 } from "@/lib/supabase/storage-admin";
 import { uuidSchema } from "@/lib/validation/auth-orgs";
+import { rejectCrossOrigin, requireUser } from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -22,15 +21,8 @@ interface RouteParams {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
   const { id, photoId } = await params;
   const parsedListingId = uuidSchema.safeParse(id);
@@ -39,13 +31,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     return jsonError(400, "INVALID_ID", "Identificador inválido.", requestId);
   }
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(503, "DATA_NOT_CONFIGURED", "Servicio no configurado.", requestId);
-  }
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "Servicio no configurado."
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
   const { data: photo, error: photoErr } = await ctx.supabase
     .from("listing_photos")

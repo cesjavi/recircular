@@ -1,13 +1,12 @@
 import type { NextRequest } from "next/server";
 import { getRequestAuthContext } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
-import { uuidSchema } from "@/lib/validation/auth-orgs";
 import {
   reportListingSchema,
   type AbuseReportDto,
 } from "@/lib/validation/listings";
+import { parseId, parseJsonBody, rejectCrossOrigin } from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -18,21 +17,12 @@ interface RouteParams {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
   const { id } = await params;
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return jsonError(400, "INVALID_ID", "Identificador de publicación inválido.", requestId);
-  }
+  const parsedId = parseId(id, "Identificador de publicación inválido.", requestId);
+  if (!parsedId.ok) return parsedId.response;
 
   const ctx = await getRequestAuthContext(request);
   if (!ctx) {
@@ -42,22 +32,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión para reportar.", requestId);
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, "INVALID_JSON", "El cuerpo debe ser JSON válido.", requestId);
-  }
-
-  const parsed = reportListingSchema.safeParse(body);
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      "INVALID_INPUT",
-      parsed.error.issues[0]?.message ?? "Datos de reporte inválidos.",
-      requestId
-    );
-  }
+  const parsed = await parseJsonBody(
+    request,
+    reportListingSchema,
+    "Datos de reporte inválidos.",
+    requestId
+  );
+  if (!parsed.ok) return parsed.response;
 
   const { data, error } = await ctx.supabase
     .from("abuse_reports")

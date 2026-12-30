@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BatchTelemetrySparkline } from "@/components/ui/charts";
 import {
@@ -14,6 +13,9 @@ import type {
   CompostMassBalanceDto,
 } from "@/lib/validation/compost-batches";
 import type { CompostSitePublicDto } from "@/lib/validation/compost-sites";
+import { LoginRequired } from "@/components/login-required";
+import { useApiAction } from "@/lib/client/use-api-action";
+import { formatDateTimeBa } from "@/lib/format";
 
 const STATUS_LABELS: Record<CompostBatchDto["status"], string> = {
   planned: "Planificado",
@@ -70,23 +72,13 @@ const DESTINATION_LABELS: Record<string, string> = {
   other: "Otro destino autorizado",
 };
 
-function formatDateBa(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("es-AR", {
-    timeZone: "America/Argentina/Buenos_Aires",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
-}
-
-function makeClientIdemKey(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
+const FULL_DATE: Intl.DateTimeFormatOptions = {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+};
 
 export function CompostBatchesWorkspace() {
   const [loading, setLoading] = useState(true);
@@ -98,7 +90,13 @@ export function CompostBatchesWorkspace() {
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { busyId, run } = useApiAction({
+    onStart: () => {
+      setFeedback(null);
+      setErrorMsg(null);
+    },
+    onError: setErrorMsg,
+  });
 
   // Form crear lote
   const [selectedSiteId, setSelectedSiteId] = useState("");
@@ -123,7 +121,6 @@ export function CompostBatchesWorkspace() {
     let active = true;
 
     async function load() {
-      setLoading(true);
       setErrorMsg(null);
       try {
         const [batchesRes, sitesRes] = await Promise.all([
@@ -160,9 +157,7 @@ export function CompostBatchesWorkspace() {
           (s) => s.verificationStatus === "verified"
         );
         setSites(verifiedSites);
-        if (verifiedSites.length > 0 && !selectedSiteId) {
-          setSelectedSiteId(verifiedSites[0]!.id);
-        }
+        setSelectedSiteId((current) => current || (verifiedSites[0]?.id ?? ""));
       } catch (err) {
         if (active && !(err instanceof DOMException && err.name === "AbortError")) {
           setErrorMsg(
@@ -181,7 +176,7 @@ export function CompostBatchesWorkspace() {
       active = false;
       controller.abort();
     };
-  }, [reloadTick, selectedSiteId]);
+  }, [reloadTick]);
 
   async function handleCreateBatch(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -189,96 +184,58 @@ export function CompostBatchesWorkspace() {
       setErrorMsg("Seleccioná una compostera verificada y una referencia de lote.");
       return;
     }
-    setBusyId("create-batch");
-    setFeedback(null);
-    setErrorMsg(null);
-    try {
-      const res = await fetch("/api/v1/compost-batches", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          siteId: selectedSiteId,
-          reference: reference.trim(),
-          notes: notes.trim() || null,
-        }),
-      });
-      const body = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setErrorMsg(body.error?.message ?? "No se pudo crear el lote.");
-        return;
-      }
-      setReference("");
-      setNotes("");
-      setFeedback("Lote de compost creado en estado planificado.");
-      setReloadTick((t) => t + 1);
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run("create-batch", {
+      url: "/api/v1/compost-batches",
+      body: {
+        siteId: selectedSiteId,
+        reference: reference.trim(),
+        notes: notes.trim() || null,
+      },
+      fallbackError: "No se pudo crear el lote.",
+    });
+    if (!ok) return;
+    setReference("");
+    setNotes("");
+    setFeedback("Lote de compost creado en estado planificado.");
+    setReloadTick((t) => t + 1);
   }
 
   async function handleRecordMeasurement(batchId: string) {
-    const temp = measTemp[batchId] ? Number(measTemp[batchId]) : null;
-    const moist = measMoist[batchId] ? Number(measMoist[batchId]) : null;
-    const obs = measObs[batchId]?.trim() || null;
-
-    setBusyId(`meas-${batchId}`);
-    setFeedback(null);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/v1/compost-batches/${batchId}/measurements`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          temperatureC: temp,
-          moisturePct: moist,
-          observations: obs,
-        }),
-      });
-      const body = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setErrorMsg(body.error?.message ?? "No se pudo registrar la medición.");
-        return;
-      }
-      setMeasTemp((p) => ({ ...p, [batchId]: "" }));
-      setMeasMoist((p) => ({ ...p, [batchId]: "" }));
-      setMeasObs((p) => ({ ...p, [batchId]: "" }));
-      setFeedback("Medición operativa registrada (sin decisiones sanitarias automáticas).");
-      setReloadTick((t) => t + 1);
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(`meas-${batchId}`, {
+      url: `/api/v1/compost-batches/${batchId}/measurements`,
+      body: {
+        temperatureC: measTemp[batchId] ? Number(measTemp[batchId]) : null,
+        moisturePct: measMoist[batchId] ? Number(measMoist[batchId]) : null,
+        observations: measObs[batchId]?.trim() || null,
+      },
+      fallbackError: "No se pudo registrar la medición.",
+    });
+    if (!ok) return;
+    setMeasTemp((p) => ({ ...p, [batchId]: "" }));
+    setMeasMoist((p) => ({ ...p, [batchId]: "" }));
+    setMeasObs((p) => ({ ...p, [batchId]: "" }));
+    setFeedback("Medición operativa registrada (sin decisiones sanitarias automáticas).");
+    setReloadTick((t) => t + 1);
   }
 
   async function handleUpdateBatch(batch: CompostBatchDto) {
-    const status = stateNext[batch.id] || undefined;
-    const outputKg =
-      stateOutput[batch.id] !== undefined && stateOutput[batch.id] !== ""
-        ? Number(stateOutput[batch.id])
-        : undefined;
-    const reason = stateReason[batch.id]?.trim() || undefined;
-
-    setBusyId(`state-${batch.id}`);
-    setFeedback(null);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/v1/compost-batches/${batch.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, outputKg, reason }),
-      });
-      const body = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setErrorMsg(body.error?.message ?? "No se pudo actualizar el lote.");
-        return;
-      }
-      setStateNext((p) => ({ ...p, [batch.id]: "" }));
-      setStateOutput((p) => ({ ...p, [batch.id]: "" }));
-      setStateReason((p) => ({ ...p, [batch.id]: "" }));
-      setFeedback(`Lote ${batch.reference} actualizado y auditado.`);
-      setReloadTick((t) => t + 1);
-    } finally {
-      setBusyId(null);
-    }
+    const output = stateOutput[batch.id];
+    const ok = await run(`state-${batch.id}`, {
+      url: `/api/v1/compost-batches/${batch.id}`,
+      method: "PATCH",
+      body: {
+        status: stateNext[batch.id] || undefined,
+        outputKg: output ? Number(output) : undefined,
+        reason: stateReason[batch.id]?.trim() || undefined,
+      },
+      fallbackError: "No se pudo actualizar el lote.",
+    });
+    if (!ok) return;
+    setStateNext((p) => ({ ...p, [batch.id]: "" }));
+    setStateOutput((p) => ({ ...p, [batch.id]: "" }));
+    setStateReason((p) => ({ ...p, [batch.id]: "" }));
+    setFeedback(`Lote ${batch.reference} actualizado y auditado.`);
+    setReloadTick((t) => t + 1);
   }
 
   async function handleRecordDistribution(batch: CompostBatchDto) {
@@ -291,30 +248,17 @@ export function CompostBatchesWorkspace() {
       return;
     }
 
-    setBusyId(`dist-${batch.id}`);
-    setFeedback(null);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/v1/compost-batches/${batch.id}/distributions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": makeClientIdemKey(`dist-${batch.id.slice(0, 8)}`),
-        },
-        body: JSON.stringify({ destination, destinationType, quantityKg }),
-      });
-      const body = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setErrorMsg(body.error?.message ?? "No se pudo registrar la distribución.");
-        return;
-      }
-      setDistDest((p) => ({ ...p, [batch.id]: "" }));
-      setDistKg((p) => ({ ...p, [batch.id]: "" }));
-      setFeedback(`Distribución de ${quantityKg} kg registrada para ${destination}.`);
-      setReloadTick((t) => t + 1);
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(`dist-${batch.id}`, {
+      url: `/api/v1/compost-batches/${batch.id}/distributions`,
+      body: { destination, destinationType, quantityKg },
+      idempotencyPrefix: `dist-${batch.id.slice(0, 8)}`,
+      fallbackError: "No se pudo registrar la distribución.",
+    });
+    if (!ok) return;
+    setDistDest((p) => ({ ...p, [batch.id]: "" }));
+    setDistKg((p) => ({ ...p, [batch.id]: "" }));
+    setFeedback(`Distribución de ${quantityKg} kg registrada para ${destination}.`);
+    setReloadTick((t) => t + 1);
   }
 
   if (loading) {
@@ -330,21 +274,9 @@ export function CompostBatchesWorkspace() {
 
   if (unauthenticated) {
     return (
-      <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-6">
-        <h2 className="text-lg font-bold">Iniciá sesión para gestionar lotes</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
-          El seguimiento de lotes de compost, mediciones y balance de masa es
-          exclusivo para operadores de sitios receptores verificados y auditores.
-        </p>
-        <div className="mt-4">
-          <Link
-            href="/ingresar"
-            className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-compost-hover)]"
-          >
-            Ingresar a ReCircular
-          </Link>
-        </div>
-      </section>
+      <LoginRequired title="Iniciá sesión para gestionar lotes">
+        El seguimiento de lotes de compost, mediciones y balance de masa es exclusivo para operadores de sitios receptores verificados y auditores.
+      </LoginRequired>
     );
   }
 
@@ -633,7 +565,7 @@ export function CompostBatchesWorkspace() {
                           <ul className="mt-2 space-y-1 tabular-nums">
                             {batch.measurements.slice(0, 4).map((m) => (
                               <li key={m.id}>
-                                {formatDateBa(m.measuredAt)}:{" "}
+                                {formatDateTimeBa(m.measuredAt, FULL_DATE)}:{" "}
                                 {m.temperatureC !== null
                                   ? `${m.temperatureC} °C `
                                   : ""}

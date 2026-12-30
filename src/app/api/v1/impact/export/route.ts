@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getRequestAuthContext } from "@/lib/http/auth";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
 import { uuidSchema } from "@/lib/validation/auth-orgs";
@@ -9,6 +8,7 @@ import {
   type InstitutionalImpactReport,
 } from "@/lib/validation/impact-export";
 import type { ImpactMetricsDto } from "@/lib/validation/receptions";
+import { requireUser } from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -20,18 +20,13 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: NextRequest) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "DATA_NOT_CONFIGURED",
-      "El servicio de métricas no está configurado en este entorno.",
-      requestId
-    );
-  }
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "El servicio de métricas no está configurado en este entorno."
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
   const format = request.nextUrl.searchParams.get("format") === "json" ? "json" : "csv";
   const from = request.nextUrl.searchParams.get("from");

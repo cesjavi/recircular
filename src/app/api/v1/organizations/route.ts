@@ -1,11 +1,15 @@
 import type { NextRequest } from "next/server";
 import { getRequestAuthContext } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import { toOrganizationPublicDto } from "@/lib/http/organization-mappers";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
 import { createOrganizationSchema } from "@/lib/validation/auth-orgs";
 import type { Json } from "@/types";
+import {
+  parseJsonBody,
+  rejectCrossOrigin,
+  requireUser,
+} from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -51,46 +55,25 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "AUTH_NOT_CONFIGURED",
-      "El servicio de datos no está configurado en este entorno.",
-      requestId
-    );
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "El servicio de datos no está configurado en este entorno.",
+    "AUTH_NOT_CONFIGURED"
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, "INVALID_JSON", "El cuerpo debe ser JSON válido.", requestId);
-  }
-
-  const parsed = createOrganizationSchema.safeParse(body);
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      "INVALID_INPUT",
-      parsed.error.issues[0]?.message ?? "Datos de organización inválidos.",
-      requestId
-    );
-  }
+  const parsed = await parseJsonBody(
+    request,
+    createOrganizationSchema,
+    "Datos de organización inválidos.",
+    requestId
+  );
+  if (!parsed.ok) return parsed.response;
 
   // Siempre nace pendiente: sin autoverificación ni privilegios operativos automáticos.
   const { data, error } = await ctx.supabase

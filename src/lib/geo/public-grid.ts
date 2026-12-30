@@ -1,6 +1,8 @@
 export const PUBLIC_GRID_DEFAULT_METERS = 500;
 
 const EARTH_RADIUS_M = 6378137;
+/** Radio medio, para distancias y círculos sobre la esfera. */
+export const EARTH_MEAN_RADIUS_M = 6_371_000;
 const MAX_MERCATOR_LAT = 85.05112878;
 
 export interface LatLon {

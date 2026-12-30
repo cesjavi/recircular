@@ -1,13 +1,11 @@
 import type { NextRequest } from "next/server";
-import { getRequestAuthContext } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import {
   computeIdempotencyPayloadHash,
   extractIdempotencyKey,
 } from "@/lib/http/idempotency";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
-import { uuidSchema } from "@/lib/validation/auth-orgs";
+import { parseId, rejectCrossOrigin, requireUser } from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +16,8 @@ interface RouteParams {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
   const idem = extractIdempotencyKey(request);
   if (!idem.ok) {
@@ -34,23 +25,16 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   }
 
   const { id } = await params;
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return jsonError(400, "INVALID_ID", "Identificador de solicitud inválido.", requestId);
-  }
+  const parsedId = parseId(id, "Identificador de solicitud inválido.", requestId);
+  if (!parsedId.ok) return parsedId.response;
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "DATA_NOT_CONFIGURED",
-      "El servicio de reservas no está configurado en este entorno.",
-      requestId
-    );
-  }
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "El servicio de reservas no está configurado en este entorno."
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
   const payloadHash = computeIdempotencyPayloadHash({
     action: "accept",

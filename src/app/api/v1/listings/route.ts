@@ -4,8 +4,8 @@ import {
   PUBLIC_GRID_DEFAULT_METERS,
 } from "@/lib/geo/public-grid";
 import { getRequestAuthContext } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import {
+  fromListingRpcRow,
   toListingPublicDto,
   type RawListingRow,
 } from "@/lib/http/listing-mappers";
@@ -14,13 +14,18 @@ import { createRequestId } from "@/lib/observability/request-id";
 import { uuidSchema } from "@/lib/validation/auth-orgs";
 import {
   createListingSchema,
-  type ListingPublicDto,
 } from "@/lib/validation/listings";
 import type { MaterialStream } from "@/types";
+import {
+  parseJsonBody,
+  rejectCrossOrigin,
+  requireUser,
+} from "@/lib/http/guards";
+import { ALLOWED_STREAMS } from "@/lib/validation/streams";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_STREAMS = new Set<MaterialStream>(["organic", "dry", "reuse"]);
 const MIN_RADIUS_M = 100;
 const MAX_RADIUS_M = 10_000;
 const DEFAULT_RADIUS_M = 3_000;
@@ -105,6 +110,21 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  // Sin coordenadas (o con `mine`) el cursor es la fecha del último elemento.
+  const spatial = Boolean(latRaw?.trim() && lonRaw?.trim()) && !mineParam;
+  if (
+    cursorParam &&
+    !spatial &&
+    !z.iso.datetime({ offset: true }).safeParse(cursorParam).success
+  ) {
+    return jsonError(
+      400,
+      "INVALID_CURSOR",
+      "El cursor de paginación es inválido.",
+      requestId
+    );
+  }
+
   if (mineParam && !ctx.user) {
     return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
   }
@@ -176,29 +196,9 @@ export async function GET(request: NextRequest) {
     }
 
     const rows = data ?? [];
-    const items: ListingPublicDto[] = rows.map((row) => ({
-      id: row.id,
-      materialCode: row.material_code,
-      materialLabel: row.material_label,
-      stream: row.stream,
-      title: row.title,
-      description: row.description,
-      estimatedKg: row.estimated_kg,
-      units: row.units,
-      sourceType: row.source_type,
-      status: row.status,
-      publicLocation: {
-        lat: Number(row.public_lat.toFixed(6)),
-        lon: Number(row.public_lon.toFixed(6)),
-        gridMeters: PUBLIC_GRID_DEFAULT_METERS,
-      },
+    const items = rows.map((row) => ({
+      ...fromListingRpcRow(row, ctx.user?.id === row.author_id),
       approxDistanceM: row.approx_distance_m,
-      availableFrom: row.available_from,
-      availableTo: row.available_to,
-      expiresAt: row.expires_at,
-      photos: [],
-      isAuthor: Boolean(ctx.user && ctx.user.id === row.author_id),
-      createdAt: row.created_at,
     }));
 
     const lastRow = rows.length === limitNum ? rows[rows.length - 1] : undefined;
@@ -266,46 +266,24 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "DATA_NOT_CONFIGURED",
-      "El servicio de publicaciones no está configurado en este entorno.",
-      requestId
-    );
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "El servicio de publicaciones no está configurado en este entorno."
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, "INVALID_JSON", "El cuerpo debe ser JSON válido.", requestId);
-  }
-
-  const parsed = createListingSchema.safeParse(body);
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      "INVALID_INPUT",
-      parsed.error.issues[0]?.message ?? "Datos de publicación inválidos.",
-      requestId
-    );
-  }
+  const parsed = await parseJsonBody(
+    request,
+    createListingSchema,
+    "Datos de publicación inválidos.",
+    requestId
+  );
+  if (!parsed.ok) return parsed.response;
 
   const input = parsed.data;
 
@@ -375,29 +353,7 @@ export async function POST(request: NextRequest) {
     return jsonError(500, "INTERNAL_ERROR", "No se pudo crear el borrador.", requestId);
   }
 
-  const dto: ListingPublicDto = {
-    id: created.id,
-    materialCode: created.material_code,
-    materialLabel: created.material_label,
-    stream: created.stream,
-    title: created.title,
-    description: created.description,
-    estimatedKg: created.estimated_kg,
-    units: created.units,
-    sourceType: created.source_type,
-    status: created.status,
-    publicLocation: {
-      lat: Number(created.public_lat.toFixed(6)),
-      lon: Number(created.public_lon.toFixed(6)),
-      gridMeters: PUBLIC_GRID_DEFAULT_METERS,
-    },
-    availableFrom: created.available_from,
-    availableTo: created.available_to,
-    expiresAt: created.expires_at,
-    photos: [],
-    isAuthor: true,
-    createdAt: created.created_at,
-  };
+  const dto = fromListingRpcRow(created, true);
 
   return jsonOk({ data: dto }, requestId, 201);
 }

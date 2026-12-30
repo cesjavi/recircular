@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
   ListIcon,
@@ -21,6 +21,7 @@ import type { LatLon } from "@/lib/geo/public-grid";
 import type { ListingPublicDto } from "@/lib/validation/listings";
 import type { MaterialStream } from "@/types";
 import { MapLibreCanvas } from "./maplibre-canvas";
+import { formatApproxDistance } from "@/lib/format";
 
 type ViewMode = "list" | "map";
 
@@ -42,14 +43,6 @@ const STREAM_LABELS: Record<MaterialStream | "all", string> = {
   dry: "Secos",
   reuse: "Reutilizables",
 };
-
-function formatApproxDistance(meters?: number | null): string {
-  if (!meters) return "Distancia aproximada";
-  if (meters >= 1000) {
-    return `~${(meters / 1000).toFixed(1)} km aprox.`;
-  }
-  return `~${meters} m aprox.`;
-}
 
 export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("list");
@@ -80,11 +73,17 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
   const currentRadiusLabel =
     RADIUS_OPTIONS.find((r) => r.value === radiusM)?.label ?? `${radiusM} m`;
 
+  // Descartan respuestas que llegan después de cambiar filtros o de tarjeta.
+  const searchVersion = useRef(0);
+  const matchVersion = useRef(0);
+
   const handleCheckMatches = async (listingId: string) => {
     if (matchOpenId === listingId && !matchLoadingId) {
+      matchVersion.current += 1;
       setMatchOpenId(null);
       return;
     }
+    const version = ++matchVersion.current;
     setSelectedId(listingId);
     setMatchOpenId(listingId);
     setMatchLoadingId(listingId);
@@ -99,6 +98,7 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
         data?: MatchingResultDto;
         error?: { code?: string; message?: string };
       };
+      if (version !== matchVersion.current) return;
       if (!response.ok || !json.data) {
         if (response.status === 401) {
           setMatchError(
@@ -114,9 +114,10 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
       }
       setMatchResult(json.data);
     } catch {
+      if (version !== matchVersion.current) return;
       setMatchError("Sin conexión con el servidor al consultar sitios compatibles.");
     } finally {
-      setMatchLoadingId(null);
+      if (version === matchVersion.current) setMatchLoadingId(null);
     }
   };
 
@@ -141,6 +142,8 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
 
   useEffect(() => {
     const controller = new AbortController();
+
+    searchVersion.current += 1;
 
     async function loadInitial() {
       setLoading(true);
@@ -188,6 +191,7 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
 
   const handleLoadMore = async () => {
     if (!nextCursor) return;
+    const version = searchVersion.current;
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -199,6 +203,7 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
         nextCursor?: string | null;
         error?: { message: string };
       };
+      if (version !== searchVersion.current) return;
       if (!response.ok || !json.data) {
         setErrorMessage(
           json.error?.message ?? "No pudimos cargar más resultados."
@@ -208,11 +213,13 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
       setItems((prev) => [...prev, ...json.data!]);
       setNextCursor(json.nextCursor ?? null);
     } catch {
+      if (version !== searchVersion.current) return;
       setErrorMessage(
         "Sin conexión con el servidor. Verificá tu red e intentá nuevamente."
       );
     } finally {
-      setLoading(false);
+      // Si cambió la búsqueda, la carga inicial nueva controla `loading`.
+      if (version === searchVersion.current) setLoading(false);
     }
   };
 

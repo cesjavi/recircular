@@ -1,6 +1,5 @@
 import type { NextRequest } from "next/server";
-import { getRequestAuthContext, isVerifiedOrgMember } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
+import { isVerifiedOrgMember } from "@/lib/http/auth";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
 import { uuidSchema } from "@/lib/validation/auth-orgs";
@@ -8,6 +7,11 @@ import {
   patchCapacitySlotSchema,
   toCapacitySlotDto,
 } from "@/lib/validation/compost-sites";
+import {
+  parseJsonBody,
+  rejectCrossOrigin,
+  requireUser,
+} from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +22,8 @@ interface RouteParams {
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
   const { id, slotId } = await params;
   const parsedSiteId = uuidSchema.safeParse(id);
@@ -35,13 +32,13 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     return jsonError(400, "INVALID_ID", "Identificador inválido.", requestId);
   }
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(503, "DATA_NOT_CONFIGURED", "Servicio no configurado.", requestId);
-  }
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "Servicio no configurado."
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
   const { data: site, error: siteErr } = await ctx.supabase
     .from("compost_sites")
@@ -67,22 +64,13 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, "INVALID_JSON", "El cuerpo debe ser JSON válido.", requestId);
-  }
-
-  const parsed = patchCapacitySlotSchema.safeParse(body);
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      "INVALID_INPUT",
-      parsed.error.issues[0]?.message ?? "Ajuste de capacidad inválido.",
-      requestId
-    );
-  }
+  const parsed = await parseJsonBody(
+    request,
+    patchCapacitySlotSchema,
+    "Ajuste de capacidad inválido.",
+    requestId
+  );
+  if (!parsed.ok) return parsed.response;
 
   // Ajuste transaccional con FOR UPDATE para evitar condiciones de carrera con reservas concurrentes.
   const { data, error } = await ctx.supabase.rpc("update_capacity_slot_safe", {

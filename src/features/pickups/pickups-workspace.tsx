@@ -11,6 +11,9 @@ import {
   type BadgeTone,
 } from "@/components/ui/primitives";
 import type { PickupDto, PickupRequestDto } from "@/lib/validation/pickups";
+import { LoginRequired } from "@/components/login-required";
+import { useApiAction } from "@/lib/client/use-api-action";
+import { formatDateTimeBa } from "@/lib/format";
 
 interface MeetingPointDto {
   pickupId: string;
@@ -72,25 +75,10 @@ const METHOD_LABELS: Record<string, string> = {
   estimated: "Estimado visualmente",
 };
 
-function makeIdempotencyKey(prefix: string): string {
-  const random =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  return `${prefix}-${random}`;
-}
-
-function formatBuenosAires(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat("es-AR", {
-      timeZone: "America/Argentina/Buenos_Aires",
-      dateStyle: "short",
-      timeStyle: "short",
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
+const SHORT_DATE: Intl.DateTimeFormatOptions = {
+  dateStyle: "short",
+  timeStyle: "short",
+};
 
 export function PickupsWorkspace() {
   const [pickups, setPickups] = useState<PickupDto[]>([]);
@@ -101,7 +89,10 @@ export function PickupsWorkspace() {
     type: "ok" | "error";
     text: string;
   } | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { busyId, run } = useApiAction({
+    onStart: () => setFeedback(null),
+    onError: (text) => setFeedback({ type: "error", text }),
+  });
 
   const [meetingPoints, setMeetingPoints] = useState<
     Record<string, MeetingPointDto>
@@ -124,8 +115,8 @@ export function PickupsWorkspace() {
 
   const [reloadTick, setReloadTick] = useState(0);
 
+  // Recarga en segundo plano: la lista sigue visible mientras se actualiza.
   const loadData = useCallback(() => {
-    setLoading(true);
     setReloadTick((n) => n + 1);
   }, []);
 
@@ -147,6 +138,8 @@ export function PickupsWorkspace() {
           setRequests([]);
           return;
         }
+
+        if (!pickRes.ok || !reqRes.ok) throw new Error("load failed");
 
         setUnauthenticated(false);
         const pickJson = (await pickRes.json()) as { data?: PickupDto[] };
@@ -173,192 +166,103 @@ export function PickupsWorkspace() {
   }, [reloadTick]);
 
   const handleAcceptRequest = async (reqId: string) => {
-    setBusyId(reqId);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/v1/pickup-requests/${reqId}/accept`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": makeIdempotencyKey("accept-req"),
-        },
-        body: JSON.stringify({}),
-      });
-      const json = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: json.error?.message ?? "No se pudo aceptar la solicitud.",
-        });
-        return;
-      }
-      setFeedback({
-        type: "ok",
-        text: "Reserva de cupo confirmada atómicamente.",
-      });
-      await loadData();
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(reqId, {
+      url: `/api/v1/pickup-requests/${reqId}/accept`,
+      body: {},
+      idempotencyPrefix: "accept-req",
+      fallbackError: "No se pudo aceptar la solicitud.",
+    });
+    if (!ok) return;
+    setFeedback({ type: "ok", text: "Reserva de cupo confirmada atómicamente." });
+    loadData();
   };
 
   const handleFetchMeetingPoint = async (pickupId: string) => {
-    setBusyId(pickupId);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/v1/pickups/${pickupId}/meeting-point`);
-      const json = (await res.json()) as {
-        data?: MeetingPointDto;
-        error?: { message?: string };
-      };
-      if (!res.ok || !json.data) {
-        setFeedback({
-          type: "error",
-          text:
-            json.error?.message ??
-            "No tenés acceso al punto de encuentro de este retiro.",
-        });
-        return;
-      }
-      setMeetingPoints((prev) => ({ ...prev, [pickupId]: json.data! }));
-    } finally {
-      setBusyId(null);
+    const fallbackError = "No tenés acceso al punto de encuentro de este retiro.";
+    const json = await run<{ data?: MeetingPointDto }>(pickupId, {
+      url: `/api/v1/pickups/${pickupId}/meeting-point`,
+      method: "GET",
+      fallbackError,
+    });
+    if (!json) return;
+    if (!json.data) {
+      setFeedback({ type: "error", text: fallbackError });
+      return;
     }
+    const point = json.data;
+    setMeetingPoints((prev) => ({ ...prev, [pickupId]: point }));
   };
 
   const handleConfirmCollect = async (pickup: PickupDto) => {
-    setBusyId(pickup.id);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/v1/pickups/${pickup.id}/collect`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": makeIdempotencyKey("collect"),
-        },
-        body: JSON.stringify({
-          collectedKg: Number(collectKg),
-          measurementMethod: collectMethod,
-        }),
-      });
-      const json = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: json.error?.message ?? "No se pudo confirmar el retiro.",
-        });
-        return;
-      }
-      setCollectOpenId(null);
-      setFeedback({
-        type: "ok",
-        text: "Retiro en calle registrado correctamente.",
-      });
-      await loadData();
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(pickup.id, {
+      url: `/api/v1/pickups/${pickup.id}/collect`,
+      body: {
+        collectedKg: Number(collectKg),
+        measurementMethod: collectMethod,
+      },
+      idempotencyPrefix: "collect",
+      fallbackError: "No se pudo confirmar el retiro.",
+    });
+    if (!ok) return;
+    setCollectOpenId(null);
+    setFeedback({ type: "ok", text: "Retiro en calle registrado correctamente." });
+    loadData();
   };
 
   const handleCancelPickup = async (pickupId: string) => {
-    setBusyId(pickupId);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/v1/pickups/${pickupId}/cancel`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": makeIdempotencyKey("cancel-pickup"),
-        },
-        body: JSON.stringify({
-          reason: "Cancelado desde el panel operativo antes de la recolección.",
-        }),
-      });
-      const json = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: json.error?.message ?? "No se pudo cancelar el retiro.",
-        });
-        return;
-      }
-      setFeedback({
-        type: "ok",
-        text: "Retiro cancelado y cupo liberado una única vez.",
-      });
-      await loadData();
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(pickupId, {
+      url: `/api/v1/pickups/${pickupId}/cancel`,
+      body: {
+        reason: "Cancelado desde el panel operativo antes de la recolección.",
+      },
+      idempotencyPrefix: "cancel-pickup",
+      fallbackError: "No se pudo cancelar el retiro.",
+    });
+    if (!ok) return;
+    setFeedback({
+      type: "ok",
+      text: "Retiro cancelado y cupo liberado una única vez.",
+    });
+    loadData();
   };
 
   const handleReportException = async (pickupId: string) => {
-    setBusyId(pickupId);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/v1/pickups/${pickupId}/exception`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": makeIdempotencyKey("exception"),
-        },
-        body: JSON.stringify({ reason: exceptionReason }),
-      });
-      const json = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: json.error?.message ?? "No se pudo registrar la incidencia.",
-        });
-        return;
-      }
-      setExceptionOpenId(null);
-      setExceptionReason("");
-      setFeedback({
-        type: "ok",
-        text: "Excepción auditada registrada correctamente.",
-      });
-      loadData();
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(pickupId, {
+      url: `/api/v1/pickups/${pickupId}/exception`,
+      body: { reason: exceptionReason },
+      idempotencyPrefix: "exception",
+      fallbackError: "No se pudo registrar la incidencia.",
+    });
+    if (!ok) return;
+    setExceptionOpenId(null);
+    setExceptionReason("");
+    setFeedback({
+      type: "ok",
+      text: "Excepción auditada registrada correctamente.",
+    });
+    loadData();
   };
 
   const handleConfirmReceive = async (pickupId: string) => {
-    setBusyId(pickupId);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/v1/pickups/${pickupId}/receive`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": makeIdempotencyKey("receive"),
-        },
-        body: JSON.stringify({
-          receivedKg: Number(recReceivedKg),
-          acceptedKg: Number(recAcceptedKg),
-          rejectedKg: Number(recRejectedKg),
-          reason: recReason.trim() || null,
-        }),
-      });
-      const json = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: json.error?.message ?? "No se pudo registrar la recepción.",
-        });
-        return;
-      }
-      setReceiveOpenId(null);
-      setRecReason("");
-      setFeedback({
-        type: "ok",
-        text: "Recepción registrada y cupo reconciliado en compostera.",
-      });
-      loadData();
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(pickupId, {
+      url: `/api/v1/pickups/${pickupId}/receive`,
+      body: {
+        receivedKg: Number(recReceivedKg),
+        acceptedKg: Number(recAcceptedKg),
+        rejectedKg: Number(recRejectedKg),
+        reason: recReason.trim() || null,
+      },
+      idempotencyPrefix: "receive",
+      fallbackError: "No se pudo registrar la recepción.",
+    });
+    if (!ok) return;
+    setReceiveOpenId(null);
+    setRecReason("");
+    setFeedback({
+      type: "ok",
+      text: "Recepción registrada y cupo reconciliado en compostera.",
+    });
+    loadData();
   };
 
   const handleCopyAddress = async (key: string, text: string) => {
@@ -387,28 +291,12 @@ export function PickupsWorkspace() {
 
   if (unauthenticated) {
     return (
-      <section className="card-surface space-y-4 rounded-2xl p-5 sm:p-6">
-        <h2 className="text-lg font-bold">Iniciá sesión para gestionar retiros</h2>
-        <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
-          Los vecinos, cooperativas verificadas y operadores de composteras siguen acá sus
-          solicitudes, puntos de encuentro temporales y confirmación de retiro en calle (1–2 toques
-          con una mano).
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/ingresar"
-            className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-compost-hover)]"
-          >
-            Ingresar
-          </Link>
-          <Link
-            href="/mapa"
-            className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
-          >
-            Explorar mapa
-          </Link>
-        </div>
-      </section>
+      <LoginRequired title="Iniciá sesión para gestionar retiros"
+        linkLabel="Ingresar"
+        secondary={{ href: "/mapa", label: "Explorar mapa" }}
+      >
+        Los vecinos, cooperativas verificadas y operadores de composteras siguen acá sus solicitudes, puntos de encuentro temporales y confirmación de retiro en calle (1–2 toques con una mano).
+      </LoginRequired>
     );
   }
 
@@ -443,7 +331,7 @@ export function PickupsWorkspace() {
                 </div>
                 <p className="text-xs tabular-nums text-[var(--color-ink-muted)]">
                   Destino: {req.siteName ?? "Retiro seco"} · Vence{" "}
-                  {formatBuenosAires(req.expiresAt)}
+                  {formatDateTimeBa(req.expiresAt, SHORT_DATE)}
                 </p>
                 <button
                   type="button"
@@ -528,8 +416,8 @@ export function PickupsWorkspace() {
                   <div className="grid gap-1.5 text-xs tabular-nums text-[var(--color-ink-muted)] sm:grid-cols-2">
                     <p>
                       <strong className="text-[var(--color-ink)]">Ventana:</strong>{" "}
-                      {formatBuenosAires(pickup.scheduledFrom)} →{" "}
-                      {formatBuenosAires(pickup.scheduledTo)}
+                      {formatDateTimeBa(pickup.scheduledFrom, SHORT_DATE)} →{" "}
+                      {formatDateTimeBa(pickup.scheduledTo, SHORT_DATE)}
                     </p>
                     <p>
                       <strong className="text-[var(--color-ink)]">Destino:</strong>{" "}

@@ -46,3 +46,21 @@ Este documento define las reglas obligatorias para cualquier agente o desarrolla
 - **Sin cambios destructivos sin aprobación:** no ejecutar migraciones destructivas, borrado de datos, cambios de producción ni alta de integraciones externas/pagas sin aprobación explícita del usuario.
 - **Flujo secuencial por fase:** avanzar de a un prompt (`P00` → `P01` → ...), actualizar [docs/PROGRESS.md](docs/PROGRESS.md) al cierre de cada paso y aplicar revisión crítica (`P17`) antes de dar por cerrada una fase.
 - **No adelantar alcance:** no implementar módulos funcionales ni tablas post-MVP fuera de su fase salvo justificación documentada en un ADR.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

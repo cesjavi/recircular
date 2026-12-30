@@ -582,3 +582,23 @@ describe("API v1 Publicaciones, fotos y privacidad (P04)", () => {
     expect(okReport.status).toBe(201);
   });
 });
+
+describe("GET /api/v1/listings: cursor cronológico", () => {
+  it("rechaza un cursor que no es una fecha antes de consultar", async () => {
+    const from = vi.fn();
+    mockGetRequestAuthContext.mockResolvedValue({
+      supabase: makeFakeSupabase({ from }),
+      user: null,
+      platformRoles: [],
+      memberships: [],
+    });
+
+    const response = await getListings(
+      new NextRequest("http://localhost:3000/api/v1/listings?cursor=no-es-fecha")
+    );
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("INVALID_CURSOR");
+    expect(from).not.toHaveBeenCalled();
+  });
+});

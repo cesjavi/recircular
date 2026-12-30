@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AlertBanner, Badge } from "@/components/ui/primitives";
 import {
@@ -12,6 +11,9 @@ import type {
   RecurringPickupDto,
 } from "@/lib/validation/routes";
 import type { PickupDto } from "@/lib/validation/pickups";
+import { LoginRequired } from "@/components/login-required";
+import { useApiAction } from "@/lib/client/use-api-action";
+import { formatDateTimeBa } from "@/lib/format";
 
 const DAY_LABELS: Record<number, string> = {
   0: "Dom",
@@ -36,19 +38,6 @@ const RECURRING_STATUS_LABELS: Record<RecurringPickupDto["status"], string> = {
   paused: "Pausada",
   cancelled: "Cancelada",
 };
-
-function formatDateTimeBa(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("es-AR", {
-    timeZone: "America/Argentina/Buenos_Aires",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
-}
 
 function todayIsoBa(): string {
   const now = new Date();
@@ -83,7 +72,13 @@ export function RoutesWorkspace() {
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { busyId, run } = useApiAction({
+    onStart: () => {
+      setFeedback(null);
+      setErrorMsg(null);
+    },
+    onError: setErrorMsg,
+  });
 
   // Formulario nuevo recorrido cooperativo
   const [selectedOrgId, setSelectedOrgId] = useState("");
@@ -104,7 +99,6 @@ export function RoutesWorkspace() {
     let active = true;
 
     async function load() {
-      setLoading(true);
       setErrorMsg(null);
       try {
         const meRes = await fetch("/api/v1/me", { signal: controller.signal });
@@ -154,9 +148,7 @@ export function RoutesWorkspace() {
             verificationStatus: m.verificationStatus,
           }));
         setVerifiedOrgs(verified);
-        if (verified.length > 0 && !selectedOrgId) {
-          setSelectedOrgId(verified[0]!.id);
-        }
+        setSelectedOrgId((current) => current || (verified[0]?.id ?? ""));
 
         if (recRes.ok) {
           const recBody = (await recRes.json()) as {
@@ -196,35 +188,23 @@ export function RoutesWorkspace() {
       active = false;
       controller.abort();
     };
-  }, [reloadTick, selectedOrgId]);
+  }, [reloadTick]);
 
   async function handleToggleRecurringStatus(
     item: RecurringPickupDto,
     nextStatus: "active" | "paused" | "cancelled"
   ) {
-    setBusyId(item.id);
-    setFeedback(null);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/v1/recurring-pickups/${item.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      const body = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setErrorMsg(
-          body.error?.message ?? "No se pudo actualizar la recurrencia."
-        );
-        return;
-      }
-      setFeedback(
-        `Recurrencia "${item.title}" actualizada a ${RECURRING_STATUS_LABELS[nextStatus]}.`
-      );
-      setReloadTick((t) => t + 1);
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(item.id, {
+      url: `/api/v1/recurring-pickups/${item.id}`,
+      method: "PATCH",
+      body: { status: nextStatus },
+      fallbackError: "No se pudo actualizar la recurrencia.",
+    });
+    if (!ok) return;
+    setFeedback(
+      `Recurrencia "${item.title}" actualizada a ${RECURRING_STATUS_LABELS[nextStatus]}.`
+    );
+    setReloadTick((t) => t + 1);
   }
 
   async function handleCreateRoute(event: React.FormEvent<HTMLFormElement>) {
@@ -241,35 +221,24 @@ export function RoutesWorkspace() {
       return;
     }
 
-    setBusyId("create-route");
-    setFeedback(null);
-    setErrorMsg(null);
-    try {
-      const res = await fetch("/api/v1/routes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cooperativeOrgId: selectedOrgId,
-          serviceDate,
-          maxLoadKg: maxKg,
-          orderingMode: "manual",
-          notes: routeNotes.trim() || null,
-          timezone: "America/Argentina/Buenos_Aires",
-        }),
-      });
-      const body = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setErrorMsg(body.error?.message ?? "No se pudo crear el recorrido.");
-        return;
-      }
-      setRouteNotes("");
-      setFeedback(
-        `Recorrido cooperativo creado para el ${serviceDate} (orden manual por defecto).`
-      );
-      setReloadTick((t) => t + 1);
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run("create-route", {
+      url: "/api/v1/routes",
+      body: {
+        cooperativeOrgId: selectedOrgId,
+        serviceDate,
+        maxLoadKg: maxKg,
+        orderingMode: "manual",
+        notes: routeNotes.trim() || null,
+        timezone: "America/Argentina/Buenos_Aires",
+      },
+      fallbackError: "No se pudo crear el recorrido.",
+    });
+    if (!ok) return;
+    setRouteNotes("");
+    setFeedback(
+      `Recorrido cooperativo creado para el ${serviceDate} (orden manual por defecto).`
+    );
+    setReloadTick((t) => t + 1);
   }
 
   async function handleAddStop(routeId: string) {
@@ -278,25 +247,14 @@ export function RoutesWorkspace() {
       setErrorMsg("Seleccioná un retiro programado para sumar al recorrido.");
       return;
     }
-    setBusyId(`add-stop-${routeId}`);
-    setFeedback(null);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/v1/routes/${routeId}/stops`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pickupId }),
-      });
-      const body = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setErrorMsg(body.error?.message ?? "No se pudo agregar la parada.");
-        return;
-      }
-      setFeedback("Parada agregada al recorrido respetando capacidad máxima.");
-      setReloadTick((t) => t + 1);
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(`add-stop-${routeId}`, {
+      url: `/api/v1/routes/${routeId}/stops`,
+      body: { pickupId },
+      fallbackError: "No se pudo agregar la parada.",
+    });
+    if (!ok) return;
+    setFeedback("Parada agregada al recorrido respetando capacidad máxima.");
+    setReloadTick((t) => t + 1);
   }
 
   async function handleReorderStops(
@@ -304,34 +262,23 @@ export function RoutesWorkspace() {
     stopIds: string[],
     orderingMode: "manual" | "heuristic_optional"
   ) {
-    setBusyId(`reorder-${routeId}`);
-    setFeedback(null);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/v1/routes/${routeId}/reorder`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stopIds, orderingMode }),
-      });
-      const body = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setErrorMsg(body.error?.message ?? "No se pudo reordenar el recorrido.");
-        return;
-      }
-      setHeuristicPreview((prev) => {
-        const next = { ...prev };
-        delete next[routeId];
-        return next;
-      });
-      setFeedback(
-        orderingMode === "heuristic_optional"
-          ? "Orden sugerido aplicado tras confirmación del coordinador."
-          : "Orden manual actualizado."
-      );
-      setReloadTick((t) => t + 1);
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(`reorder-${routeId}`, {
+      url: `/api/v1/routes/${routeId}/reorder`,
+      body: { stopIds, orderingMode },
+      fallbackError: "No se pudo reordenar el recorrido.",
+    });
+    if (!ok) return;
+    setHeuristicPreview((prev) => {
+      const next = { ...prev };
+      delete next[routeId];
+      return next;
+    });
+    setFeedback(
+      orderingMode === "heuristic_optional"
+        ? "Orden sugerido aplicado tras confirmación del coordinador."
+        : "Orden manual actualizado."
+    );
+    setReloadTick((t) => t + 1);
   }
 
   function handleMoveStop(
@@ -364,31 +311,18 @@ export function RoutesWorkspace() {
     route: CooperativeRouteDto,
     confirmed: boolean
   ) {
-    setBusyId(`confirm-${route.id}`);
-    setFeedback(null);
-    setErrorMsg(null);
-    try {
-      const res = await fetch(`/api/v1/routes/${route.id}/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmed }),
-      });
-      const body = (await res.json()) as { error?: { message?: string } };
-      if (!res.ok) {
-        setErrorMsg(
-          body.error?.message ?? "No se pudo registrar tu confirmación."
-        );
-        return;
-      }
-      setFeedback(
-        confirmed
-          ? "Disponibilidad confirmada en el recorrido."
-          : "Disponibilidad marcada como pendiente."
-      );
-      setReloadTick((t) => t + 1);
-    } finally {
-      setBusyId(null);
-    }
+    const ok = await run(`confirm-${route.id}`, {
+      url: `/api/v1/routes/${route.id}/confirm`,
+      body: { confirmed },
+      fallbackError: "No se pudo registrar tu confirmación.",
+    });
+    if (!ok) return;
+    setFeedback(
+      confirmed
+        ? "Disponibilidad confirmada en el recorrido."
+        : "Disponibilidad marcada como pendiente."
+    );
+    setReloadTick((t) => t + 1);
   }
 
   if (loading) {
@@ -404,21 +338,9 @@ export function RoutesWorkspace() {
 
   if (unauthenticated) {
     return (
-      <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-6">
-        <h2 className="text-lg font-bold">Iniciá sesión para gestionar rutas</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
-          La coordinación de retiros recurrentes y recorridos cooperativos
-          requiere una cuenta autenticada y permisos verificados por RLS.
-        </p>
-        <div className="mt-4">
-          <Link
-            href="/ingresar"
-            className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-compost-hover)]"
-          >
-            Ingresar a ReCircular
-          </Link>
-        </div>
-      </section>
+      <LoginRequired title="Iniciá sesión para gestionar rutas">
+        La coordinación de retiros recurrentes y recorridos cooperativos requiere una cuenta autenticada y permisos verificados por RLS.
+      </LoginRequired>
     );
   }
 

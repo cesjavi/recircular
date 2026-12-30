@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { MAX_IMAGE_BYTES } from "@/lib/media/sanitize-image";
+import {
+  ALLOWED_PHOTO_MIME_TYPES,
+  MAX_IMAGE_BYTES,
+} from "@/lib/media/limits";
 import type {
   AbuseReportCategory,
   ListingSourceType,
@@ -16,11 +19,7 @@ export const listingSourceTypeSchema = z.enum([
   "street_report",
 ]);
 
-export const allowedPhotoMimeSchema = z.enum([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
+export const allowedPhotoMimeSchema = z.enum(ALLOWED_PHOTO_MIME_TYPES);
 
 export const abuseReportCategorySchema = z.enum([
   "inappropriate",

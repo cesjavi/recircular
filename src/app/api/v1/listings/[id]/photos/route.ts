@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { getRequestAuthContext } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
+import { MAX_PHOTOS_PER_LISTING } from "@/lib/media/limits";
 import { LISTING_PHOTOS_BUCKET } from "@/lib/supabase/storage-admin";
-import { uuidSchema } from "@/lib/validation/auth-orgs";
 import { initPhotoUploadSchema } from "@/lib/validation/listings";
+import {
+  parseId,
+  parseJsonBody,
+  rejectCrossOrigin,
+  requireUser,
+} from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
-
-const MAX_PHOTOS_PER_LISTING = 5;
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -19,46 +21,28 @@ interface RouteParams {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
   const { id } = await params;
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return jsonError(400, "INVALID_ID", "Identificador de publicación inválido.", requestId);
-  }
+  const parsedId = parseId(id, "Identificador de publicación inválido.", requestId);
+  if (!parsedId.ok) return parsedId.response;
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(503, "DATA_NOT_CONFIGURED", "Servicio no configurado.", requestId);
-  }
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "Servicio no configurado."
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, "INVALID_JSON", "El cuerpo debe ser JSON válido.", requestId);
-  }
-
-  const parsed = initPhotoUploadSchema.safeParse(body);
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      "INVALID_INPUT",
-      parsed.error.issues[0]?.message ?? "Metadatos de imagen inválidos.",
-      requestId
-    );
-  }
+  const parsed = await parseJsonBody(
+    request,
+    initPhotoUploadSchema,
+    "Metadatos de imagen inválidos.",
+    requestId
+  );
+  if (!parsed.ok) return parsed.response;
 
   // Verificar autoría y estado editable antes de emitir URL de carga privada
   const { data: listing, error: listErr } = await ctx.supabase

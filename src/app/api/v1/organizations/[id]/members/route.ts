@@ -1,18 +1,19 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
-import {
-  getRequestAuthContext,
-  hasOrgRole,
-  isModeratorOrAdmin,
-} from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
+import { hasOrgRole, isModeratorOrAdmin } from "@/lib/http/auth";
 import {
   toOrganizationInvitationDto,
   toOrganizationMemberDto,
 } from "@/lib/http/organization-mappers";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
-import { inviteMemberSchema, uuidSchema } from "@/lib/validation/auth-orgs";
+import { inviteMemberSchema } from "@/lib/validation/auth-orgs";
+import {
+  parseId,
+  parseJsonBody,
+  rejectCrossOrigin,
+  requireUser,
+} from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -24,24 +25,17 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
   const { id } = await params;
 
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return jsonError(400, "INVALID_ID", "Identificador de organización inválido.", requestId);
-  }
+  const parsedId = parseId(id, "Identificador de organización inválido.", requestId);
+  if (!parsedId.ok) return parsedId.response;
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "AUTH_NOT_CONFIGURED",
-      "El servicio de datos no está configurado en este entorno.",
-      requestId
-    );
-  }
-
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "El servicio de datos no está configurado en este entorno.",
+    "AUTH_NOT_CONFIGURED"
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
   const canView =
     hasOrgRole(ctx, parsedId.data, ["owner", "dispatcher"]) ||
@@ -92,35 +86,21 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
   const { id } = await params;
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return jsonError(400, "INVALID_ID", "Identificador de organización inválido.", requestId);
-  }
+  const parsedId = parseId(id, "Identificador de organización inválido.", requestId);
+  if (!parsedId.ok) return parsedId.response;
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(
-      503,
-      "AUTH_NOT_CONFIGURED",
-      "El servicio de datos no está configurado en este entorno.",
-      requestId
-    );
-  }
-
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "El servicio de datos no está configurado en este entorno.",
+    "AUTH_NOT_CONFIGURED"
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
   if (!hasOrgRole(ctx, parsedId.data, ["owner"])) {
     return jsonError(
@@ -131,22 +111,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, "INVALID_JSON", "El cuerpo debe ser JSON válido.", requestId);
-  }
-
-  const parsed = inviteMemberSchema.safeParse(body);
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      "INVALID_INPUT",
-      parsed.error.issues[0]?.message ?? "Datos de invitación inválidos.",
-      requestId
-    );
-  }
+  const parsed = await parseJsonBody(
+    request,
+    inviteMemberSchema,
+    "Datos de invitación inválidos.",
+    requestId
+  );
+  if (!parsed.ok) return parsed.response;
 
   const rawToken = randomBytes(24).toString("hex");
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");

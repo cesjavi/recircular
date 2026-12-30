@@ -50,4 +50,41 @@ describe("PublishListingForm: punto de entrega", () => {
     const body = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string);
     expect(body.location).toEqual({ lat: -34.6, lon: -58.4 });
   });
+
+  it("no duplica un borrador guardado y reemplaza el anterior si se edita", async () => {
+    let created = 0;
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () => ({
+        data:
+          url === "/api/v1/listings"
+            ? { id: `draft-${++created}`, status: "draft" }
+            : {},
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PublishListingForm materials={[]} isAuthenticated />);
+
+    fireEvent.click(screen.getByText("Elegir punto sintético"));
+    submit();
+    const saved = await screen.findByRole("button", {
+      name: "Borrador guardado",
+    });
+    expect(saved).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Título breve"), {
+      target: { value: "Título sintético editado" },
+    });
+    expect(screen.queryByRole("button", { name: "Publicar ahora" })).toBeNull();
+
+    const resave = screen.getByRole("button", { name: "Guardar cambios" });
+    fireEvent.submit(resave.closest("form") as HTMLFormElement);
+    await screen.findByRole("button", { name: "Borrador guardado" });
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/listings/draft-1/cancel",
+        expect.objectContaining({ method: "POST" })
+      )
+    );
+  });
 });

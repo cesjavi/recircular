@@ -4,12 +4,16 @@ import {
   normalizeCoverageGeoJson,
 } from "@/lib/geo/caba-barrios";
 import { getRequestAuthContext, hasOrgRole } from "@/lib/http/auth";
-import { verifyCsrfOrigin } from "@/lib/http/csrf";
 import { jsonError, jsonFromDatabaseError, jsonOk } from "@/lib/http/responses";
 import { createRequestId } from "@/lib/observability/request-id";
-import { uuidSchema } from "@/lib/validation/auth-orgs";
 import { putCoverageSchema } from "@/lib/validation/compost-sites";
 import type { Json } from "@/types";
+import {
+  parseId,
+  parseJsonBody,
+  rejectCrossOrigin,
+  requireUser,
+} from "@/lib/http/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +25,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
   const { id } = await params;
 
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return jsonError(400, "INVALID_ID", "Identificador de organización inválido.", requestId);
-  }
+  const parsedId = parseId(id, "Identificador de organización inválido.", requestId);
+  if (!parsedId.ok) return parsedId.response;
 
   const ctx = await getRequestAuthContext(request);
   if (!ctx) {
@@ -49,29 +51,20 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   const requestId = createRequestId(request.headers.get("x-request-id"));
 
-  const csrf = verifyCsrfOrigin(request);
-  if (!csrf.ok) {
-    return jsonError(
-      403,
-      "CSRF_ORIGIN_MISMATCH",
-      csrf.reason ?? "Origen inválido.",
-      requestId
-    );
-  }
+  const blocked = rejectCrossOrigin(request, requestId);
+  if (blocked) return blocked;
 
   const { id } = await params;
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return jsonError(400, "INVALID_ID", "Identificador de organización inválido.", requestId);
-  }
+  const parsedId = parseId(id, "Identificador de organización inválido.", requestId);
+  if (!parsedId.ok) return parsedId.response;
 
-  const ctx = await getRequestAuthContext(request);
-  if (!ctx) {
-    return jsonError(503, "DATA_NOT_CONFIGURED", "Servicio no configurado.", requestId);
-  }
-  if (!ctx.user) {
-    return jsonError(401, "UNAUTHENTICATED", "Debés iniciar sesión.", requestId);
-  }
+  const auth = await requireUser(
+    request,
+    requestId,
+    "Servicio no configurado."
+  );
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
   if (!hasOrgRole(ctx, parsedId.data, ["owner", "dispatcher"])) {
     return jsonError(
@@ -82,22 +75,13 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, "INVALID_JSON", "El cuerpo debe ser JSON válido.", requestId);
-  }
-
-  const parsed = putCoverageSchema.safeParse(body);
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      "INVALID_INPUT",
-      parsed.error.issues[0]?.message ?? "Zona de cobertura inválida.",
-      requestId
-    );
-  }
+  const parsed = await parseJsonBody(
+    request,
+    putCoverageSchema,
+    "Zona de cobertura inválida.",
+    requestId
+  );
+  if (!parsed.ok) return parsed.response;
 
   let label: string;
   let multiPolygon: unknown;
