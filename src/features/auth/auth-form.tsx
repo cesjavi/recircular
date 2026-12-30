@@ -38,7 +38,7 @@ export function AuthForm({ supabaseConfigured, initialError }: AuthFormProps) {
     setSubmitting(true);
     try {
       const supabase = createSupabaseBrowserClient();
-      const callbackUrl = `${window.location.origin}/auth/callback?next=/perfil`;
+      const callbackUrl = `${window.location.origin}/auth/callback`;
 
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({
