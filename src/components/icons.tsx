@@ -180,7 +180,7 @@ export function ListIcon({ className = "h-5 w-5", ...props }: IconProps) {
   );
 }
 
-const STREAM_ICON_PATHS: Record<MaterialStream, string[]> = {
+export const STREAM_ICON_PATHS: Record<MaterialStream, string[]> = {
   // Hoja: orgánicos.
   organic: ["M5 19C5 10 11 5 20 4c0 10-5 15-12 15H5Z", "M5 20c2-5 5-8 10-11"],
   // Botella: reciclables secos.

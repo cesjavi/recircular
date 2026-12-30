@@ -3,6 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { STREAM_ICON_PATHS, StreamIcon } from "@/components/icons";
 import { CABA_BARRIO_POLYGONS } from "@/lib/geo/caba-barrios";
 import type { LatLon } from "@/lib/geo/public-grid";
 import type { ListingPublicDto } from "@/lib/validation/listings";
@@ -144,6 +145,28 @@ function buildListingsGeoJson(
         },
       })),
   };
+}
+
+/** Dibuja en canvas los mismos íconos del listado para usarlos como marcadores. */
+function addStreamImages(map: MapLibreMap) {
+  const size = 48;
+  for (const [stream, paths] of Object.entries(STREAM_ICON_PATHS)) {
+    const id = `stream-${stream}`;
+    if (map.hasImage(id)) continue;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) continue;
+    ctx.scale(size / 24, size / 24);
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const path of paths) ctx.stroke(new Path2D(path));
+    // pixelRatio 3: 48 px de imagen se ven como 16 px en el mapa.
+    map.addImage(id, ctx.getImageData(0, 0, size, size), { pixelRatio: 3 });
+  }
 }
 
 function zoomForRadius(radiusM: number): number {
@@ -311,9 +334,25 @@ export function MapLibreCanvas({
               "#3B6E8C",
               "#A94E30",
             ],
-            "circle-radius": ["case", ["==", ["get", "selected"], 1], 12, 9],
+            "circle-radius": ["case", ["==", ["get", "selected"], 1], 17, 14],
             "circle-stroke-width": 2.5,
             "circle-stroke-color": "#FFFFFF",
+          },
+        });
+      }
+
+      addStreamImages(map);
+
+      if (!map.getLayer("unclustered-icon")) {
+        map.addLayer({
+          id: "unclustered-icon",
+          type: "symbol",
+          source: "listings",
+          filter: ["!", ["has", "point_count"]],
+          layout: {
+            "icon-image": ["concat", "stream-", ["get", "stream"]],
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
           },
         });
       }
@@ -484,6 +523,25 @@ export function MapLibreCanvas({
         aria-label="Mapa interactivo con ubicaciones aproximadas en grilla de 500 metros"
         className="h-80 w-full overflow-hidden rounded-xl border border-[var(--color-sage-border)] sm:h-96"
       />
+      <ul aria-label="Referencias del mapa" className="flex flex-wrap gap-3 text-xs">
+        {(
+          [
+            ["organic", "Orgánicos", "#255C43"],
+            ["dry", "Reciclables secos", "#3B6E8C"],
+            ["reuse", "Objetos reutilizables", "#A94E30"],
+          ] as const
+        ).map(([stream, label, color]) => (
+          <li key={stream} className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-white"
+              style={{ backgroundColor: color }}
+            >
+              <StreamIcon stream={stream} className="h-4 w-4" />
+            </span>
+            {label}
+          </li>
+        ))}
+      </ul>
       <p className="text-xs text-[var(--color-ink-muted)]">
         Atribución: MapLibre GL JS ·{" "}
         {usingFallback
