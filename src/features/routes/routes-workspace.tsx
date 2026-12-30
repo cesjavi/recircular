@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AlertBanner, Badge } from "@/components/ui/primitives";
 import {
   suggestRouteStopOrder,
   type HeuristicOrderResult,
@@ -423,23 +424,9 @@ export function RoutesWorkspace() {
 
   return (
     <div className="space-y-8">
-      {feedback ? (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-        >
-          {feedback}
-        </div>
-      ) : null}
+      {feedback ? <AlertBanner tone="success">{feedback}</AlertBanner> : null}
 
-      {errorMsg ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-        >
-          {errorMsg}
-        </div>
-      ) : null}
+      {errorMsg ? <AlertBanner tone="danger">{errorMsg}</AlertBanner> : null}
 
       {/* Bloque 1: Crear recorrido cooperativo */}
       <section
@@ -456,7 +443,7 @@ export function RoutesWorkspace() {
         </p>
 
         {verifiedOrgs.length === 0 ? (
-          <p className="mt-4 rounded-xl bg-[var(--color-surface-muted)] p-3 text-sm text-[var(--color-ink-muted)]">
+          <p className="mt-4 rounded-xl bg-[var(--color-surface-soft)] p-3 text-sm text-[var(--color-ink-muted)]">
             Tu cuenta no figura como coordinador o propietario de una
             cooperativa verificada. Si te asignaron un recorrido como
             recuperador, podés confirmar tu disponibilidad en la lista inferior.
@@ -559,7 +546,7 @@ export function RoutesWorkspace() {
               return (
                 <article
                   key={route.id}
-                  className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5"
+                  className="card-surface rounded-2xl p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -568,17 +555,17 @@ export function RoutesWorkspace() {
                           {route.cooperativeName ?? "Cooperativa"} ·{" "}
                           {route.serviceDate}
                         </h3>
-                        <span className="rounded-full bg-[var(--color-surface-muted)] px-2.5 py-0.5 text-xs font-semibold">
+                        <Badge tone={route.status === "completed" ? "success" : route.status === "cancelled" ? "danger" : "info"}>
                           {ROUTE_STATUS_LABELS[route.status]}
-                        </span>
-                        <span className="rounded-full border border-[var(--color-border-subtle)] px-2.5 py-0.5 text-xs">
+                        </Badge>
+                        <Badge tone="neutral">
                           Modo:{" "}
                           {route.orderingMode === "manual"
                             ? "Manual"
                             : "Heurística opcional confirmada"}
-                        </span>
+                        </Badge>
                       </div>
-                      <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+                      <p className="mt-1 text-xs tabular-nums text-[var(--color-ink-muted)]">
                         Carga planificada: {route.plannedLoadKg} /{" "}
                         {route.maxLoadKg} kg ({loadPct}%) · Disponible:{" "}
                         {route.remainingLoadKg} kg
@@ -625,11 +612,19 @@ export function RoutesWorkspace() {
 
                   {/* Barra de capacidad */}
                   <div
-                    className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={loadPct}
+                    className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-soft)]"
                     aria-label={`Capacidad ocupada ${loadPct}%`}
                   >
                     <div
-                      className="h-full bg-[var(--color-compost)]"
+                      className={`h-full rounded-full transition-all ${
+                        loadPct >= 90
+                          ? "bg-[var(--color-terracotta)]"
+                          : "bg-[var(--color-compost)]"
+                      }`}
                       style={{ width: `${loadPct}%` }}
                     />
                   </div>

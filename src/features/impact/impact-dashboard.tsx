@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ShieldIcon } from "@/components/icons";
+import { MassFlowChart, RateMeterBar } from "@/components/ui/charts";
+import { AlertBanner, SkeletonCard } from "@/components/ui/primitives";
 import type { ImpactMetricsDto } from "@/lib/validation/receptions";
 
 function formatPct(rate: number | null): string {
@@ -57,23 +60,29 @@ export function ImpactDashboard() {
 
   if (loading) {
     return (
-      <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 text-sm text-[var(--color-ink-muted)]">
-        Calculando métricas trazables sin doble conteo...
-      </section>
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+        </div>
+        <SkeletonCard lines={4} />
+      </div>
     );
   }
 
   if (unauthenticated) {
     return (
-      <section className="space-y-4 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5">
+      <section className="card-surface space-y-4 rounded-2xl p-6">
         <h2 className="text-lg font-bold">Iniciá sesión para ver trazabilidad</h2>
-        <p className="text-sm text-[var(--color-ink-muted)]">
+        <p className="max-w-xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
           Los indicadores agregados muestran tus lotes publicados (estimados), retiros registrados y
           recepciones medidas en compostera sin doble conteo.
         </p>
         <Link
           href="/ingresar"
-          className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 text-sm font-semibold text-white"
+          className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-compost-hover)]"
         >
           Ingresar
         </Link>
@@ -83,14 +92,16 @@ export function ImpactDashboard() {
 
   if (error || !metrics) {
     return (
-      <div
-        role="alert"
-        className="rounded-2xl border border-rose-200 bg-[var(--color-terracotta-soft)] p-4 text-sm text-[var(--color-terracotta)]"
-      >
+      <AlertBanner tone="danger">
         {error ?? "Sin métricas disponibles."}
-      </div>
+      </AlertBanner>
     );
   }
+
+  const maxReasonKg = Math.max(
+    ...metrics.rejectionRate.byReason.map((r) => r.rejectedKg),
+    1
+  );
 
   async function handleDownloadExport(format: "csv" | "json") {
     const res = await fetch(`/api/v1/impact/export?format=${format}`);
@@ -114,29 +125,37 @@ export function ImpactDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => void handleDownloadExport("csv")}
-          className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-compost)] hover:bg-emerald-50"
-        >
-          Exportar CSV agregado
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleDownloadExport("json")}
-          className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] bg-white px-4 py-2 text-xs font-semibold hover:bg-[var(--color-surface-muted)]"
-        >
-          Reporte institucional (JSON)
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs font-medium text-[var(--color-ink-muted)]">
+          Ámbito consultado:{" "}
+          <span className="rounded-md bg-[var(--color-surface-soft)] px-2 py-0.5 font-semibold text-[var(--color-ink)]">
+            {metrics.scope}
+          </span>
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleDownloadExport("csv")}
+            className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] bg-[var(--color-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-compost)] transition-colors hover:bg-[var(--color-sage-soft)]"
+          >
+            Exportar CSV agregado
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleDownloadExport("json")}
+            className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-4 py-2 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-surface-soft)]"
+          >
+            Reporte institucional (JSON)
+          </button>
+        </div>
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <article className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4">
-          <p className="text-xs font-medium text-[var(--color-ink-muted)]">
+        <article className="card-surface rounded-2xl p-4 sm:p-5">
+          <p className="text-xs font-semibold text-[var(--color-ink-muted)]">
             Publicados (peso estimado)
           </p>
-          <p className="mt-1 text-2xl font-bold text-[var(--color-ink)]">
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[var(--color-ink)]">
             {metrics.weightsKg.publishedEstimatedKg} kg
           </p>
           <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
@@ -144,24 +163,24 @@ export function ImpactDashboard() {
           </p>
         </article>
 
-        <article className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4">
-          <p className="text-xs font-medium text-[var(--color-ink-muted)]">
+        <article className="card-surface rounded-2xl p-4 sm:p-5">
+          <p className="text-xs font-semibold text-[var(--color-dry)]">
             Retirados en calle
           </p>
-          <p className="mt-1 text-2xl font-bold text-[var(--color-ink)]">
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[var(--color-ink)]">
             {metrics.weightsKg.collectedTotalKg} kg
           </p>
-          <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-            Medido balanza: {metrics.weightsKg.collectedMeasuredKg} kg ·
-            Estimado: {metrics.weightsKg.collectedEstimatedKg} kg
+          <p className="mt-1 text-xs tabular-nums text-[var(--color-ink-muted)]">
+            Balanza: {metrics.weightsKg.collectedMeasuredKg} kg · Est.:{" "}
+            {metrics.weightsKg.collectedEstimatedKg} kg
           </p>
         </article>
 
-        <article className="rounded-2xl border border-[var(--color-sage-border)] bg-[var(--color-sage-soft)] p-4">
-          <p className="text-xs font-medium text-[var(--color-compost)]">
+        <article className="rounded-2xl border border-[var(--color-sage-border)] bg-[var(--color-sage-soft)] p-4 shadow-2xs sm:p-5">
+          <p className="text-xs font-semibold text-[var(--color-compost)]">
             Aceptados en compostera (medido)
           </p>
-          <p className="mt-1 text-2xl font-bold text-[var(--color-compost)]">
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[var(--color-compost)]">
             {metrics.weightsKg.acceptedMeasuredKg} kg
           </p>
           <p className="mt-1 text-xs text-[var(--color-compost)]">
@@ -169,11 +188,11 @@ export function ImpactDashboard() {
           </p>
         </article>
 
-        <article className="rounded-2xl border border-amber-200 bg-[var(--color-warning-soft)] p-4">
-          <p className="text-xs font-medium text-[var(--color-warning-ink)]">
+        <article className="rounded-2xl border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] p-4 shadow-2xs sm:p-5">
+          <p className="text-xs font-semibold text-[var(--color-warning-ink)]">
             Rechazados (trazabilidad transparente)
           </p>
-          <p className="mt-1 text-2xl font-bold text-[var(--color-warning-ink)]">
+          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[var(--color-warning-ink)]">
             {metrics.weightsKg.rejectedMeasuredKg} kg
           </p>
           <p className="mt-1 text-xs text-[var(--color-warning-ink)]">
@@ -182,48 +201,93 @@ export function ImpactDashboard() {
         </article>
       </section>
 
+      <MassFlowChart
+        publishedEstimatedKg={metrics.weightsKg.publishedEstimatedKg}
+        collectedMeasuredKg={metrics.weightsKg.collectedMeasuredKg}
+        collectedEstimatedKg={metrics.weightsKg.collectedEstimatedKg}
+        acceptedMeasuredKg={metrics.weightsKg.acceptedMeasuredKg}
+        rejectedMeasuredKg={metrics.weightsKg.rejectedMeasuredKg}
+      />
+
       <section className="grid gap-4 md:grid-cols-2">
-        <article className="space-y-2 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5">
-          <h2 className="text-base font-bold">Tasa de retiro</h2>
-          <p className="text-2xl font-bold text-[var(--color-compost)]">
-            {formatPct(metrics.pickupRate.rate)}
-          </p>
-          <p className="text-xs text-[var(--color-ink-muted)]">
+        <article className="card-surface space-y-3 rounded-2xl p-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-base font-bold">Tasa de retiro</h2>
+            <p className="font-display text-2xl font-bold tabular-nums text-[var(--color-compost)]">
+              {formatPct(metrics.pickupRate.rate)}
+            </p>
+          </div>
+          <RateMeterBar
+            rate={metrics.pickupRate.rate}
+            tone="compost"
+            label="Tasa de retiro completado"
+          />
+          <p className="text-xs tabular-nums text-[var(--color-ink-muted)]">
             Denominador explícito: {metrics.pickupRate.numerator} completados /{" "}
             {metrics.pickupRate.denominator} publicaciones elegibles cerradas o
             vencidas en el período.
           </p>
         </article>
 
-        <article className="space-y-2 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5">
-          <h2 className="text-base font-bold">Tasa de rechazo / contaminación</h2>
-          <p className="text-2xl font-bold text-[var(--color-warning-ink)]">
-            {formatPct(metrics.rejectionRate.rate)}
-          </p>
-          <p className="text-xs text-[var(--color-ink-muted)]">
+        <article className="card-surface space-y-3 rounded-2xl p-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-base font-bold">
+              Tasa de rechazo / contaminación
+            </h2>
+            <p className="font-display text-2xl font-bold tabular-nums text-[var(--color-warning-ink)]">
+              {formatPct(metrics.rejectionRate.rate)}
+            </p>
+          </div>
+          <RateMeterBar
+            rate={metrics.rejectionRate.rate}
+            tone="warning"
+            label="Tasa de rechazo por contaminación"
+          />
+          <p className="text-xs tabular-nums text-[var(--color-ink-muted)]">
             Denominador explícito: {metrics.rejectionRate.numeratorKg} kg
             rechazados / {metrics.rejectionRate.denominatorKg} kg recibidos en
             compostera.
           </p>
           {metrics.rejectionRate.byReason.length > 0 ? (
-            <ul className="mt-2 space-y-1 border-t border-[var(--color-border-subtle)] pt-2 text-xs">
-              {metrics.rejectionRate.byReason.map((item) => (
-                <li key={item.reason} className="flex justify-between gap-2">
-                  <span>{item.reason}</span>
-                  <span className="font-semibold">
-                    {item.rejectedKg} kg ({item.count})
-                  </span>
-                </li>
-              ))}
+            <ul className="space-y-2 border-t border-[var(--color-border-subtle)] pt-3 text-xs">
+              {metrics.rejectionRate.byReason.map((item) => {
+                const widthPct = Math.max(
+                  6,
+                  Math.round((item.rejectedKg / maxReasonKg) * 100)
+                );
+                return (
+                  <li key={item.reason} className="space-y-1">
+                    <div className="flex justify-between gap-2">
+                      <span className="truncate font-medium text-[var(--color-ink)]">
+                        {item.reason}
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums text-[var(--color-warning-ink)]">
+                        {item.rejectedKg} kg ({item.count})
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-soft)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--color-terracotta)]"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
         </article>
       </section>
 
-      <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-4 text-xs text-[var(--color-ink-muted)]">
-        <strong>Integridad metodológica:</strong> {metrics.co2Disclaimer} Ámbito
-        consultado: <code>{metrics.scope}</code>. Cada peso aceptado se cuenta
-        exactamente una vez por recepción inmutable.
+      <section className="flex items-start gap-2.5 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-4 text-xs text-[var(--color-ink-muted)]">
+        <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-compost)]" />
+        <p>
+          <strong className="text-[var(--color-ink)]">
+            Integridad metodológica:
+          </strong>{" "}
+          {metrics.co2Disclaimer} Cada peso aceptado se cuenta exactamente una
+          vez por recepción inmutable.
+        </p>
       </section>
     </div>
   );

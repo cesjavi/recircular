@@ -331,7 +331,7 @@ export function MapLibreCanvas({
               "organic",
               "#255C43",
               "dry",
-              "#3B6E8C",
+              "#2C5E7A",
               "#A94E30",
             ],
             "circle-radius": ["case", ["==", ["get", "selected"], 1], 17, 14],
@@ -527,7 +527,7 @@ export function MapLibreCanvas({
         {(
           [
             ["organic", "Orgánicos", "#255C43"],
-            ["dry", "Reciclables secos", "#3B6E8C"],
+            ["dry", "Reciclables secos", "#2C5E7A"],
             ["reuse", "Objetos reutilizables", "#A94E30"],
           ] as const
         ).map(([stream, label, color]) => (

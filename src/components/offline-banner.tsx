@@ -30,9 +30,9 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="border-b border-amber-300 bg-[var(--color-warning-soft)] px-4 py-2.5 text-sm text-[var(--color-warning-ink)]"
+      className="border-b border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] px-4 py-2.5 text-sm text-[var(--color-warning-ink)]"
     >
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 font-medium">
           <WifiOffIcon className="h-4 w-4 shrink-0" />
           Sin conexión a internet. Las publicaciones, reservas y retiros requieren red activa.

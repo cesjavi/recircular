@@ -222,7 +222,7 @@ export function ProfileWorkspace({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 sm:p-6">
+      <section className="card-surface rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold">Tu cuenta</h2>
@@ -234,22 +234,48 @@ export function ProfileWorkspace({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/composteras"
-              className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] px-3.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] px-3 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
             >
-              Composteras y cobertura
+              Composteras
+            </Link>
+            <Link
+              href="/lotes"
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] px-3 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+            >
+              Lotes
+            </Link>
+            <Link
+              href="/rutas"
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] px-3 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+            >
+              Rutas
+            </Link>
+            <Link
+              href="/impacto"
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] px-3 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+            >
+              Impacto
             </Link>
             {uiPermissions.canAccessAdminPanel ? (
-              <Link
-                href="/admin/organizaciones"
-                className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] px-3.5 text-xs font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
-              >
-                Panel de verificación
-              </Link>
+              <>
+                <Link
+                  href="/admin/organizaciones"
+                  className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-compost)] px-3 text-xs font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
+                >
+                  Verificación
+                </Link>
+                <Link
+                  href="/admin/moderacion"
+                  className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-terracotta)] px-3 text-xs font-semibold text-[var(--color-terracotta)] hover:bg-[var(--color-terracotta-soft)]"
+                >
+                  Moderación
+                </Link>
+              </>
             ) : null}
             <form action="/auth/signout" method="post">
               <button
                 type="submit"
-                className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] px-3.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+                className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] px-3 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
               >
                 Cerrar sesión
               </button>

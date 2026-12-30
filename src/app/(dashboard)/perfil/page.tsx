@@ -97,18 +97,30 @@ export default async function ProfilePage() {
         </p>
       </header>
 
-      <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 sm:p-6">
+      <section className="card-surface rounded-2xl p-5 sm:p-6">
         <h2 className="text-lg font-bold">Sesión no iniciada</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
           Iniciá sesión o creá una cuenta para administrar tu perfil, solicitar el alta de una
           organización o aceptar invitaciones por rol.
         </p>
-        <div className="mt-4">
+        <div className="mt-4 flex flex-wrap gap-2.5">
           <Link
             href="/ingresar"
             className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-compost-hover)]"
           >
             Ir a acceso de cuenta
+          </Link>
+          <Link
+            href="/composteras"
+            className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+          >
+            Composteras
+          </Link>
+          <Link
+            href="/impacto"
+            className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] px-4 py-2 text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+          >
+            Trazabilidad e impacto
           </Link>
         </div>
       </section>
@@ -121,7 +133,7 @@ export default async function ProfilePage() {
           {ROLES.map((role) => (
             <article
               key={role.name}
-              className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4"
+              className="card-surface rounded-2xl p-4 sm:p-5"
             >
               <h3 className="text-base font-semibold text-[var(--color-ink)]">
                 {role.name}

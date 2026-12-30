@@ -2,6 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { BatchTelemetrySparkline } from "@/components/ui/charts";
+import {
+  AlertBanner,
+  Badge,
+  StatusStepper,
+  type BadgeTone,
+} from "@/components/ui/primitives";
 import type {
   CompostBatchDto,
   CompostMassBalanceDto,
@@ -17,6 +24,42 @@ const STATUS_LABELS: Record<CompostBatchDto["status"], string> = {
   closed: "Cerrado",
   exception: "Excepción auditada",
 };
+
+const BATCH_STATUS_TONE: Record<CompostBatchDto["status"], BadgeTone> = {
+  planned: "neutral",
+  active: "info",
+  curing: "warning",
+  ready: "success",
+  distributed: "success",
+  closed: "neutral",
+  exception: "danger",
+};
+
+const BATCH_STEPS = [
+  { id: "planned", label: "Planificado" },
+  { id: "active", label: "Activo" },
+  { id: "curing", label: "Curado" },
+  { id: "ready", label: "Listo" },
+  { id: "distributed", label: "Distribuido" },
+] as const;
+
+function batchStepIndex(status: CompostBatchDto["status"]): number {
+  switch (status) {
+    case "planned":
+      return 0;
+    case "active":
+      return 1;
+    case "curing":
+      return 2;
+    case "ready":
+      return 3;
+    case "distributed":
+    case "closed":
+      return 4;
+    case "exception":
+      return 2;
+  }
+}
 
 const DESTINATION_LABELS: Record<string, string> = {
   community_garden: "Huerta comunitaria",
@@ -307,23 +350,9 @@ export function CompostBatchesWorkspace() {
 
   return (
     <div className="space-y-8">
-      {feedback ? (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-        >
-          {feedback}
-        </div>
-      ) : null}
+      {feedback ? <AlertBanner tone="success">{feedback}</AlertBanner> : null}
 
-      {errorMsg ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-        >
-          {errorMsg}
-        </div>
-      ) : null}
+      {errorMsg ? <AlertBanner tone="danger">{errorMsg}</AlertBanner> : null}
 
       {/* Bloque 1: Balance de masa (orgánicos aceptados vs. compost producido — estrictamente separados) */}
       <section aria-labelledby="mass-balance-heading" className="space-y-4">
@@ -363,51 +392,51 @@ export function CompostBatchesWorkspace() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4">
+          <div className="card-surface rounded-2xl p-4">
             <p className="text-xs font-medium text-[var(--color-ink-muted)]">
               Orgánicos aceptados (recepción)
             </p>
-            <p className="mt-1 text-2xl font-bold">
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums">
               {balance ? `${balance.organicAcceptedKg} kg` : "0 kg"}
             </p>
-            <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+            <p className="mt-1 text-xs tabular-nums text-[var(--color-ink-muted)]">
               Asignados a lotes: {balance?.organicAllocatedToBatchesKg ?? 0} kg ·
               Sin asignar: {balance?.organicUnallocatedKg ?? 0} kg
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4">
-            <p className="text-xs font-medium text-[var(--color-ink-muted)]">
+          <div className="rounded-2xl border border-[var(--color-sage-border)] bg-[var(--color-sage-soft)] p-4">
+            <p className="text-xs font-medium text-[var(--color-compost)]">
               Compost producido (salida medida)
             </p>
-            <p className="mt-1 text-2xl font-bold text-[var(--color-compost)]">
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[var(--color-compost)]">
               {balance ? `${balance.compostProducedKg} kg` : "0 kg"}
             </p>
-            <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+            <p className="mt-1 text-xs text-[var(--color-compost)]">
               Nunca sumado a kg orgánicos recibidos
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4">
+          <div className="card-surface rounded-2xl p-4">
             <p className="text-xs font-medium text-[var(--color-ink-muted)]">
               Compost distribuido
             </p>
-            <p className="mt-1 text-2xl font-bold">
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums">
               {balance ? `${balance.compostDistributedKg} kg` : "0 kg"}
             </p>
-            <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+            <p className="mt-1 text-xs tabular-nums text-[var(--color-ink-muted)]">
               Remanente disponible: {balance?.compostRemainingKg ?? 0} kg
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4">
+          <div className="card-surface rounded-2xl p-4">
             <p className="text-xs font-medium text-[var(--color-ink-muted)]">
               Lotes registrados
             </p>
-            <p className="mt-1 text-2xl font-bold">
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums">
               {balance?.batchCounts.total ?? 0}
             </p>
-            <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+            <p className="mt-1 text-xs tabular-nums text-[var(--color-ink-muted)]">
               Listos/distribuidos: {balance?.batchCounts.readyOrDistributed ?? 0}{" "}
               · Excepciones: {balance?.batchCounts.exception ?? 0}
             </p>
@@ -502,104 +531,141 @@ export function CompostBatchesWorkspace() {
           </p>
         ) : (
           <div className="space-y-5">
-            {batches.map((batch) => (
-              <article
-                key={batch.id}
-                className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 space-y-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-bold">
-                        {batch.reference} · {batch.siteName ?? "Compostera"}
-                      </h3>
-                      <span className="rounded-full bg-[var(--color-surface-muted)] px-2.5 py-0.5 text-xs font-semibold">
-                        {STATUS_LABELS[batch.status]}
-                      </span>
+            {batches.map((batch) => {
+              const distPct =
+                batch.outputKg && batch.outputKg > 0
+                  ? Math.min(
+                      100,
+                      Math.round((batch.totalDistributedKg / batch.outputKg) * 100)
+                    )
+                  : 0;
+
+              return (
+                <article
+                  key={batch.id}
+                  className="card-surface space-y-4 rounded-2xl p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-bold">
+                          {batch.reference} · {batch.siteName ?? "Compostera"}
+                        </h3>
+                        <Badge tone={BATCH_STATUS_TONE[batch.status]}>
+                          {STATUS_LABELS[batch.status]}
+                        </Badge>
+                      </div>
+                      <p className="text-xs tabular-nums text-[var(--color-ink-muted)]">
+                        Ingreso orgánico asignado: {batch.totalInputKg} kg ·
+                        Salida medida de compost:{" "}
+                        {batch.outputKg !== null
+                          ? `${batch.outputKg} kg`
+                          : "Sin medir aún"}{" "}
+                        · Distribuido: {batch.totalDistributedKg} kg (disponible:{" "}
+                        {batch.remainingOutputKg} kg)
+                      </p>
+                      {batch.exceptionReason ? (
+                        <p className="text-xs font-semibold text-[var(--color-terracotta)]">
+                          Motivo de excepción: {batch.exceptionReason}
+                        </p>
+                      ) : null}
                     </div>
-                    <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-                      Ingreso orgánico asignado: {batch.totalInputKg} kg ·
-                      Salida medida de compost:{" "}
-                      {batch.outputKg !== null
-                        ? `${batch.outputKg} kg`
-                        : "Sin medir aún"}{" "}
-                      · Distribuido: {batch.totalDistributedKg} kg (disponible:{" "}
-                      {batch.remainingOutputKg} kg)
-                    </p>
-                    {batch.exceptionReason ? (
-                      <p className="mt-1 text-xs font-medium text-red-700">
-                        Motivo de excepción: {batch.exceptionReason}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-
-                {/* Historial origen -> recepción -> lote -> destino */}
-                <div className="grid gap-3 md:grid-cols-3 text-xs">
-                  <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-3">
-                    <h4 className="font-semibold">
-                      1. Ingresos desde recepciones ({batch.inputs.length})
-                    </h4>
-                    {batch.inputs.length === 0 ? (
-                      <p className="mt-1 text-[var(--color-ink-muted)]">
-                        Sin recepciones asignadas aún.
-                      </p>
-                    ) : (
-                      <ul className="mt-2 space-y-1">
-                        {batch.inputs.map((inp) => (
-                          <li key={inp.id}>
-                            <strong>{inp.allocatedKg} kg</strong> ·{" "}
-                            {inp.originTitle ?? inp.receptionId.slice(0, 8)}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
                   </div>
 
-                  <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-3">
-                    <h4 className="font-semibold">
-                      2. Mediciones operativas ({batch.measurements.length})
-                    </h4>
-                    {batch.measurements.length === 0 ? (
-                      <p className="mt-1 text-[var(--color-ink-muted)]">
-                        Sin mediciones registradas.
-                      </p>
-                    ) : (
-                      <ul className="mt-2 space-y-1">
-                        {batch.measurements.slice(0, 4).map((m) => (
-                          <li key={m.id}>
-                            {formatDateBa(m.measuredAt)}:{" "}
-                            {m.temperatureC !== null
-                              ? `${m.temperatureC} °C `
-                              : ""}
-                            {m.moisturePct !== null ? `${m.moisturePct}% ` : ""}
-                            {m.observations ?? ""}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+                  <StatusStepper
+                    steps={BATCH_STEPS}
+                    currentIndex={batchStepIndex(batch.status)}
+                    isException={batch.status === "exception"}
+                  />
 
-                  <div className="rounded-xl border border-[var(--color-border-subtle)] bg-white p-3">
-                    <h4 className="font-semibold">
-                      3. Destinos de compost ({batch.distributions.length})
-                    </h4>
-                    {batch.distributions.length === 0 ? (
-                      <p className="mt-1 text-[var(--color-ink-muted)]">
-                        Sin distribuciones todavía.
-                      </p>
-                    ) : (
-                      <ul className="mt-2 space-y-1">
-                        {batch.distributions.map((d) => (
-                          <li key={d.id}>
-                            <strong>{d.quantityKg} kg</strong> → {d.destination}{" "}
-                            ({DESTINATION_LABELS[d.destinationType] ?? d.destinationType})
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                  {batch.outputKg !== null && batch.outputKg > 0 ? (
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[11px] tabular-nums text-[var(--color-ink-muted)]">
+                        <span>Distribución de compost producido</span>
+                        <span className="font-semibold text-[var(--color-compost)]">
+                          {batch.totalDistributedKg} / {batch.outputKg} kg ({distPct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-surface-soft)]">
+                        <div
+                          className="h-full rounded-full bg-[var(--color-compost)]"
+                          style={{ width: `${distPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Historial origen -> recepción -> lote -> destino */}
+                  <div className="grid gap-3 md:grid-cols-3 text-xs">
+                    <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-3">
+                      <h4 className="font-semibold">
+                        1. Ingresos desde recepciones ({batch.inputs.length})
+                      </h4>
+                      {batch.inputs.length === 0 ? (
+                        <p className="mt-1 text-[var(--color-ink-muted)]">
+                          Sin recepciones asignadas aún.
+                        </p>
+                      ) : (
+                        <ul className="mt-2 space-y-1 tabular-nums">
+                          {batch.inputs.map((inp) => (
+                            <li key={inp.id}>
+                              <strong>{inp.allocatedKg} kg</strong> ·{" "}
+                              {inp.originTitle ?? inp.receptionId.slice(0, 8)}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-3">
+                      <h4 className="font-semibold">
+                        2. Mediciones operativas ({batch.measurements.length})
+                      </h4>
+                      {batch.measurements.length === 0 ? (
+                        <p className="mt-1 text-[var(--color-ink-muted)]">
+                          Sin mediciones registradas.
+                        </p>
+                      ) : (
+                        <>
+                          <BatchTelemetrySparkline
+                            measurements={batch.measurements}
+                          />
+                          <ul className="mt-2 space-y-1 tabular-nums">
+                            {batch.measurements.slice(0, 4).map((m) => (
+                              <li key={m.id}>
+                                {formatDateBa(m.measuredAt)}:{" "}
+                                {m.temperatureC !== null
+                                  ? `${m.temperatureC} °C `
+                                  : ""}
+                                {m.moisturePct !== null ? `${m.moisturePct}% ` : ""}
+                                {m.observations ?? ""}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-3">
+                      <h4 className="font-semibold">
+                        3. Destinos de compost ({batch.distributions.length})
+                      </h4>
+                      {batch.distributions.length === 0 ? (
+                        <p className="mt-1 text-[var(--color-ink-muted)]">
+                          Sin distribuciones todavía.
+                        </p>
+                      ) : (
+                        <ul className="mt-2 space-y-1 tabular-nums">
+                          {batch.distributions.map((d) => (
+                            <li key={d.id}>
+                              <strong>{d.quantityKg} kg</strong> → {d.destination}{" "}
+                              ({DESTINATION_LABELS[d.destinationType] ?? d.destinationType})
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
-                </div>
 
                 {/* Controles operativos */}
                 <div className="grid gap-3 border-t border-[var(--color-border-subtle)] pt-3 lg:grid-cols-3 text-xs">
@@ -762,7 +828,8 @@ export function CompostBatchesWorkspace() {
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

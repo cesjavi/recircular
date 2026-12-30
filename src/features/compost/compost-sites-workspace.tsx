@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Badge } from "@/components/ui/primitives";
+import { VERIFICATION_STATUS_META } from "@/components/ui/stream-styles";
 import { CABA_BARRIO_POLYGONS } from "@/lib/geo/caba-barrios";
 import type { AuthenticatedMembership } from "@/lib/http/auth";
 import type { CompostSitePublicDto } from "@/lib/validation/compost-sites";
@@ -114,29 +116,32 @@ export function CompostSitesWorkspace({
           </p>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
-            {sites.map((site) => (
-              <li
-                key={site.id}
-                className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-[var(--color-ink)]">
-                    {site.name}
-                  </h3>
-                  <span className="rounded-full bg-[var(--color-sage-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-compost)]">
-                    {site.verificationStatus}
-                  </span>
-                </div>
-                {site.restrictions ? (
-                  <p className="mt-1.5 text-xs text-[var(--color-ink-muted)]">
-                    Condiciones: {site.restrictions}
+            {sites.map((site) => {
+              const statusMeta = VERIFICATION_STATUS_META[
+                site.verificationStatus
+              ] ?? { label: site.verificationStatus, tone: "neutral" as const };
+              return (
+                <li
+                  key={site.id}
+                  className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[var(--color-ink)]">
+                      {site.name}
+                    </h3>
+                    <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                  </div>
+                  {site.restrictions ? (
+                    <p className="mt-1.5 text-xs text-[var(--color-ink-muted)]">
+                      Condiciones: {site.restrictions}
+                    </p>
+                  ) : null}
+                  <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
+                    Ubicación pública aproximada (grilla 500 m) · Zona horaria: {site.timezone}
                   </p>
-                ) : null}
-                <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
-                  Ubicación pública aproximada (grilla 500 m) · Zona horaria: {site.timezone}
-                </p>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

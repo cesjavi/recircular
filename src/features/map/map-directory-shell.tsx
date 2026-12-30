@@ -1,7 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ListIcon, NavIcon, ShieldIcon, StreamIcon } from "@/components/icons";
+import {
+  ArrowRightIcon,
+  ListIcon,
+  MapPinIcon,
+  NavIcon,
+  ShieldIcon,
+  StreamIcon,
+} from "@/components/icons";
+import { AlertBanner, SkeletonCard } from "@/components/ui/primitives";
+import { STREAM_VISUALS } from "@/components/ui/stream-styles";
 import type { MatchingResultDto } from "@/features/matching/engine";
 import {
   CABA_NEIGHBORHOOD_PRESETS,
@@ -27,10 +37,10 @@ const RADIUS_OPTIONS = [
 ] as const;
 
 const STREAM_LABELS: Record<MaterialStream | "all", string> = {
-  all: "Todas las corrientes",
-  organic: "Orgánicos (prioritario)",
-  dry: "Reciclables secos",
-  reuse: "Objetos reutilizables",
+  all: "Todas",
+  organic: "Orgánicos",
+  dry: "Secos",
+  reuse: "Reutilizables",
 };
 
 function formatApproxDistance(meters?: number | null): string {
@@ -60,6 +70,15 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
   const [matchLoadingId, setMatchLoadingId] = useState<string | null>(null);
   const [matchError, setMatchError] = useState<string | null>(null);
   const [matchResult, setMatchResult] = useState<MatchingResultDto | null>(null);
+
+  const selectedItem = items.find((i) => i.id === selectedId) ?? null;
+  const currentPresetLabel =
+    presetId === "custom"
+      ? "GPS aproximado"
+      : (CABA_NEIGHBORHOOD_PRESETS.find((p) => p.id === presetId)?.label ??
+        "CABA");
+  const currentRadiusLabel =
+    RADIUS_OPTIONS.find((r) => r.value === radiusM)?.label ?? `${radiusM} m`;
 
   const handleCheckMatches = async (listingId: string) => {
     if (matchOpenId === listingId && !matchLoadingId) {
@@ -124,6 +143,7 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
     const controller = new AbortController();
 
     async function loadInitial() {
+      setLoading(true);
       try {
         const response = await fetch(
           `/api/v1/listings?${buildSearchParams(null).toString()}`,
@@ -240,14 +260,14 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
 
   return (
     <div className="space-y-5">
-      <div className="space-y-4 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4">
+      <div className="card-surface space-y-4 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5">
             <p className="text-sm font-semibold text-[var(--color-ink)]">
               Exploración accesible y sin dependencia de GPS
             </p>
             <p className="text-xs text-[var(--color-ink-muted)]">
-              Alterná entre lista navegable por teclado y mapa agrupado con ubicación aproximada.
+              Alterná entre lista navegable por teclado y mapa interactivo en vista dividida.
             </p>
           </div>
 
@@ -260,9 +280,9 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
               type="button"
               onClick={() => setViewMode("list")}
               aria-pressed={viewMode === "list"}
-              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors ${
                 viewMode === "list"
-                  ? "bg-[var(--color-compost)] text-white"
+                  ? "bg-[var(--color-compost)] text-white shadow-2xs"
                   : "text-[var(--color-ink)] hover:bg-[var(--color-sage-soft)]"
               }`}
             >
@@ -273,9 +293,9 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
               type="button"
               onClick={() => setViewMode("map")}
               aria-pressed={viewMode === "map"}
-              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors ${
                 viewMode === "map"
-                  ? "bg-[var(--color-compost)] text-white"
+                  ? "bg-[var(--color-compost)] text-white shadow-2xs"
                   : "text-[var(--color-ink)] hover:bg-[var(--color-sage-soft)]"
               }`}
             >
@@ -285,7 +305,57 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-4">
+        {/* Chips táctiles de corriente con correspondencia visual del mapa */}
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-[var(--color-ink-muted)]">
+            Filtrar por corriente de material
+          </p>
+          <div
+            role="group"
+            aria-label="Filtrar por corriente de material"
+            className="flex flex-wrap gap-2"
+          >
+            {(["organic", "dry", "reuse", "all"] as const).map((key) => {
+              const active = stream === key;
+              const activeClass =
+                key === "all"
+                  ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-white shadow-xs"
+                  : STREAM_VISUALS[key].activeChipClass;
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setStream(key)}
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? activeClass
+                      : "border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-canvas)]"
+                  }`}
+                >
+                  {key !== "all" ? (
+                    <StreamIcon stream={key} className="h-3.5 w-3.5 shrink-0" />
+                  ) : null}
+                  <span>{STREAM_LABELS[key]}</span>
+                  {key === "organic" ? (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                        active
+                          ? "bg-white/20 text-white"
+                          : "bg-[var(--color-sage-soft)] text-[var(--color-compost)]"
+                      }`}
+                    >
+                      Prioritario
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid gap-3 border-t border-[var(--color-border-subtle)] pt-3.5 sm:grid-cols-3">
           <div className="space-y-1">
             <label htmlFor="map-barrio" className="block text-xs font-medium">
               Barrio de referencia (CABA)
@@ -325,32 +395,13 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
             </select>
           </div>
 
-          <div className="space-y-1">
-            <label htmlFor="map-stream" className="block text-xs font-medium">
-              Corriente
-            </label>
-            <select
-              id="map-stream"
-              value={stream}
-              onChange={(e) =>
-                setStream(e.target.value as MaterialStream | "all")
-              }
-              className="min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-white px-3 text-sm"
-            >
-              {(["organic", "all", "dry", "reuse"] as const).map((key) => (
-                <option key={key} value={key}>
-                  {STREAM_LABELS[key]}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <div className="flex items-end">
             <button
               type="button"
               onClick={handleUseGps}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[var(--color-compost)] px-3 text-xs font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--color-compost)] bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-compost)] transition-colors hover:bg-[var(--color-sage-soft)]"
             >
+              <MapPinIcon className="h-4 w-4 shrink-0" />
               Usar GPS (opcional)
             </button>
           </div>
@@ -364,178 +415,295 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
       </div>
 
       {errorMessage ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-[var(--color-terracotta-soft)] p-4 text-sm text-[var(--color-terracotta)]"
+        <AlertBanner
+          tone="danger"
+          action={
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="inline-flex min-h-10 items-center rounded-xl bg-[var(--color-terracotta)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--color-terracotta-hover)]"
+            >
+              Reintentar
+            </button>
+          }
         >
-          <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={handleRetry}
-            className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-terracotta)] px-3.5 text-xs font-semibold text-white"
-          >
-            Reintentar
-          </button>
-        </div>
+          {errorMessage}
+        </AlertBanner>
       ) : null}
 
       <section
         aria-live="polite"
-        className="space-y-4 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5"
+        className="card-surface space-y-5 rounded-2xl p-4 sm:p-5"
       >
-        {viewMode === "map" ? (
-          <MapLibreCanvas
-            center={center}
-            radiusM={radiusM}
-            items={items}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            styleUrl={mapStyleUrl}
-          />
-        ) : null}
-
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[var(--color-ink)]">
-              {loading && items.length === 0
-                ? "Buscando publicaciones vigentes..."
-                : `Oportunidades vigentes en la zona (${items.length})`}
-            </h2>
-          </div>
-
-          {!loading && items.length === 0 ? (
-            <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
-              No hay publicaciones vigentes en este radio y filtro. Probá ampliar el radio o cambiar
-              de barrio en CABA; no mostramos puntos ficticios como reales.
-            </p>
-          ) : (
-            <ul className="grid gap-3 md:grid-cols-2">
-              {items.map((item) => {
-                const isSelected = selectedId === item.id;
-                return (
-                  <li
-                    key={item.id}
-                    className={`rounded-xl border p-4 transition-colors ${
-                      isSelected
-                        ? "border-[var(--color-compost)] bg-[var(--color-sage-soft)]/60"
-                        : "border-[var(--color-border-subtle)] bg-[var(--color-canvas)]"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-sage-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-compost)]">
-                        <StreamIcon stream={item.stream} className="h-4 w-4 shrink-0" />
-                        <span className="sr-only">{STREAM_LABELS[item.stream]}: </span>
-                        {item.materialLabel}
-                      </span>
-                      <span className="text-xs font-medium text-[var(--color-ink-muted)]">
-                        {formatApproxDistance(item.approxDistanceM)}
-                      </span>
-                    </div>
-                    <h3 className="mt-2 text-sm font-bold text-[var(--color-ink)]">
-                      {item.title}
-                    </h3>
-                    {item.description ? (
-                      <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-                        {item.description}
-                      </p>
-                    ) : null}
-                    <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
-                      {item.estimatedKg !== null
-                        ? `Peso estimado: ${item.estimatedKg} kg`
-                        : "Sin peso estimado"}{" "}
-                      · Ubicación aproximada (grilla 500 m)
-                    </p>
-
-                    {item.stream === "organic" ? (
-                      <div className="mt-3 space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
-                        <button
-                          type="button"
-                          onClick={() => void handleCheckMatches(item.id)}
-                          aria-expanded={matchOpenId === item.id}
-                          className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-compost)] px-3 text-xs font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
-                        >
-                          {matchLoadingId === item.id
-                            ? "Evaluando compatibilidad..."
-                            : matchOpenId === item.id
-                              ? "Ocultar sitios compatibles"
-                              : "Ver sitios compatibles"}
-                        </button>
-
-                        {matchOpenId === item.id && matchError ? (
-                          <p
-                            role="status"
-                            className="rounded-lg bg-[var(--color-warning-soft)] p-2.5 text-xs text-[var(--color-warning-ink)]"
-                          >
-                            {matchError}
-                          </p>
-                        ) : null}
-
-                        {matchOpenId === item.id &&
-                        matchResult &&
-                        matchResult.listingId === item.id ? (
-                          <div className="space-y-2 rounded-lg bg-[var(--color-surface)] p-3 text-xs">
-                            {matchResult.matches.length === 0 ? (
-                              <p className="text-[var(--color-ink-muted)]">
-                                {matchResult.noMatch?.message ??
-                                  "Sin sitios receptores compatibles por el momento."}
-                              </p>
-                            ) : (
-                              <>
-                                <p className="font-semibold text-[var(--color-compost)]">
-                                  Sitios compatibles sugeridos ({matchResult.matches.length}) · Sin reserva automática
-                                </p>
-                                <ul className="space-y-2">
-                                  {matchResult.matches.map((m) => (
-                                    <li
-                                      key={`${m.siteId}-${m.slot.id}`}
-                                      className="rounded-lg border border-[var(--color-border-subtle)] p-2.5"
-                                    >
-                                      <div className="flex flex-wrap items-center justify-between gap-1">
-                                        <span className="font-semibold text-[var(--color-ink)]">
-                                          {m.siteName}
-                                        </span>
-                                        <span className="text-[var(--color-ink-muted)]">
-                                          {formatApproxDistance(m.approxDistanceM)} · Cupo {m.slot.availableKg} kg
-                                        </span>
-                                      </div>
-                                      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] text-[var(--color-ink-muted)]">
-                                        {m.reasons.slice(0, 3).map((r) => (
-                                          <li key={r.code}>{r.label}</li>
-                                        ))}
-                                      </ul>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </>
-                            )}
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {nextCursor ? (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void handleLoadMore()}
-              className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] px-4 text-sm font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)] disabled:opacity-50"
-            >
-              {loading ? "Cargando..." : "Cargar más resultados"}
-            </button>
-          ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] pb-3">
+          <h2 className="text-base font-bold text-[var(--color-ink)] sm:text-lg">
+            {loading && items.length === 0
+              ? "Buscando publicaciones vigentes..."
+              : `Oportunidades vigentes (${items.length})`}
+          </h2>
+          <p className="text-xs font-medium text-[var(--color-ink-muted)]">
+            {currentPresetLabel} · Radio {currentRadiusLabel} · {STREAM_LABELS[stream]}
+          </p>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-xl bg-[var(--color-canvas)] p-3.5 text-xs text-[var(--color-ink-muted)]">
+        <div
+          className={
+            viewMode === "map"
+              ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_390px]"
+              : "space-y-4"
+          }
+        >
+          {viewMode === "map" ? (
+            <div className="space-y-3 lg:sticky lg:top-20">
+              <MapLibreCanvas
+                center={center}
+                radiusM={radiusM}
+                items={items}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                styleUrl={mapStyleUrl}
+              />
+
+              {selectedItem ? (
+                <div
+                  className={`rounded-xl border border-[var(--color-sage-border)] bg-[var(--color-canvas)] p-3.5 text-xs ${STREAM_VISUALS[selectedItem.stream].accentBorderClass}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[var(--color-ink)]">
+                      Seleccionado: {selectedItem.title}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(null)}
+                      className="text-[11px] font-semibold text-[var(--color-ink-muted)] underline"
+                    >
+                      Cerrar
+                    </button>
+                  </div>
+                  <p className="mt-1 tabular-nums text-[var(--color-ink-muted)]">
+                    {selectedItem.materialLabel} ·{" "}
+                    {selectedItem.estimatedKg !== null
+                      ? `${selectedItem.estimatedKg} kg est.`
+                      : "Sin peso est."}{" "}
+                    · {formatApproxDistance(selectedItem.approxDistanceM)}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="space-y-4">
+            {loading && items.length === 0 ? (
+              <div
+                className={
+                  viewMode === "map"
+                    ? "grid gap-3"
+                    : "grid gap-3 md:grid-cols-2"
+                }
+              >
+                <SkeletonCard />
+                <SkeletonCard />
+                <SkeletonCard />
+                <SkeletonCard />
+              </div>
+            ) : !loading && items.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-canvas)] p-6 text-center">
+                <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--color-sage-soft)] text-[var(--color-compost)]">
+                  <MapPinIcon className="h-5 w-5" />
+                </div>
+                <p className="mt-3 text-sm font-bold text-[var(--color-ink)]">
+                  Sin publicaciones vigentes en este filtro
+                </p>
+                <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--color-ink-muted)]">
+                  No hay oportunidades activas en {currentPresetLabel} dentro de{" "}
+                  {currentRadiusLabel}. No mostramos puntos ficticios como reales.
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {radiusM < 10000 ? (
+                    <button
+                      type="button"
+                      onClick={() => setRadiusM(10000)}
+                      className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-compost)] bg-[var(--color-surface)] px-3.5 text-xs font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
+                    >
+                      Ampliar radio a 10 km
+                    </button>
+                  ) : null}
+                  {stream !== "all" ? (
+                    <button
+                      type="button"
+                      onClick={() => setStream("all")}
+                      className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-3.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+                    >
+                      Ver todas las corrientes
+                    </button>
+                  ) : null}
+                  <Link
+                    href="/publicar"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--color-compost)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--color-compost-hover)]"
+                  >
+                    <span>Publicar en esta zona</span>
+                    <ArrowRightIcon className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <ul
+                className={
+                  viewMode === "map"
+                    ? "grid gap-3"
+                    : "grid gap-3 md:grid-cols-2"
+                }
+              >
+                {items.map((item) => {
+                  const isSelected = selectedId === item.id;
+                  const visual = STREAM_VISUALS[item.stream];
+                  return (
+                    <li
+                      key={item.id}
+                      onClick={() => setSelectedId(item.id)}
+                      className={`rounded-2xl border p-4 transition-all ${visual.accentBorderClass} ${
+                        isSelected
+                          ? "border-[var(--color-compost)] bg-[var(--color-sage-soft)]/55 shadow-xs"
+                          : "border-[var(--color-border-subtle)] bg-[var(--color-canvas)] hover:border-[var(--color-border-strong)]"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${visual.badgeClass}`}
+                        >
+                          <StreamIcon
+                            stream={item.stream}
+                            className="h-3.5 w-3.5 shrink-0"
+                          />
+                          <span className="sr-only">
+                            {visual.label}:{" "}
+                          </span>
+                          {item.materialLabel}
+                        </span>
+                        <span className="text-xs font-semibold tabular-nums text-[var(--color-ink-muted)]">
+                          {formatApproxDistance(item.approxDistanceM)}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-2.5 text-sm font-bold text-[var(--color-ink)]">
+                        {item.title}
+                      </h3>
+                      {item.description ? (
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--color-ink-muted)]">
+                          {item.description}
+                        </p>
+                      ) : null}
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-[var(--color-ink-muted)]">
+                        <span>
+                          {item.estimatedKg !== null
+                            ? `Peso est.: ${item.estimatedKg} kg`
+                            : "Sin peso estimado"}
+                        </span>
+                        <span>·</span>
+                        <span>Grilla 500 m</span>
+                      </div>
+
+                      {item.stream === "organic" ? (
+                        <div className="mt-3 space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleCheckMatches(item.id);
+                            }}
+                            aria-expanded={matchOpenId === item.id}
+                            className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-compost)] bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-compost)] transition-colors hover:bg-[var(--color-sage-soft)]"
+                          >
+                            {matchLoadingId === item.id
+                              ? "Evaluando compatibilidad..."
+                              : matchOpenId === item.id
+                                ? "Ocultar sitios compatibles"
+                                : "Ver sitios compatibles"}
+                          </button>
+
+                          {matchOpenId === item.id && matchError ? (
+                            <p
+                              role="status"
+                              className="rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] p-2.5 text-xs text-[var(--color-warning-ink)]"
+                            >
+                              {matchError}
+                            </p>
+                          ) : null}
+
+                          {matchOpenId === item.id &&
+                          matchResult &&
+                          matchResult.listingId === item.id ? (
+                            <div className="space-y-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-3 text-xs">
+                              {matchResult.matches.length === 0 ? (
+                                <p className="text-[var(--color-ink-muted)]">
+                                  {matchResult.noMatch?.message ??
+                                    "Sin sitios receptores compatibles por el momento."}
+                                </p>
+                              ) : (
+                                <>
+                                  <p className="font-semibold text-[var(--color-compost)]">
+                                    Sitios compatibles sugeridos (
+                                    {matchResult.matches.length}) · Sin reserva
+                                    automática
+                                  </p>
+                                  <ul className="space-y-2">
+                                    {matchResult.matches.map((m) => (
+                                      <li
+                                        key={`${m.siteId}-${m.slot.id}`}
+                                        className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-2.5"
+                                      >
+                                        <div className="flex flex-wrap items-center justify-between gap-1">
+                                          <span className="font-semibold text-[var(--color-ink)]">
+                                            {m.siteName}
+                                          </span>
+                                          <span className="tabular-nums text-[var(--color-ink-muted)]">
+                                            {formatApproxDistance(
+                                              m.approxDistanceM
+                                            )}{" "}
+                                            · Cupo {m.slot.availableKg} kg
+                                          </span>
+                                        </div>
+                                        <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] text-[var(--color-ink-muted)]">
+                                          {m.reasons.slice(0, 3).map((r) => (
+                                            <li key={r.code}>{r.label}</li>
+                                          ))}
+                                        </ul>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </>
+                              )}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {nextCursor ? (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void handleLoadMore()}
+                className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] px-4 text-sm font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)] disabled:opacity-50"
+              >
+                {loading ? "Cargando..." : "Cargar más resultados"}
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-3.5 text-xs text-[var(--color-ink-muted)]">
           <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-compost)]" />
           <p>
-            Privacidad espacial: el filtrado (<code>ST_DWithin</code>) y el ordenamiento públicos
-            operan exclusivamente sobre la grilla determinista de 500 m, con distancias redondeadas
-            cada 100 m. Nunca se exponen domicilios particulares ni notas de retiro.
+            Privacidad espacial: el filtrado (<code>ST_DWithin</code>) y el
+            ordenamiento públicos operan exclusivamente sobre la grilla
+            determinista de 500 m, con distancias redondeadas cada 100 m. Nunca
+            se exponen domicilios particulares ni notas de retiro.
           </p>
         </div>
       </section>

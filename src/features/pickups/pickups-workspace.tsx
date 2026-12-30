@@ -2,6 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { CopyIcon, MapPinIcon } from "@/components/icons";
+import {
+  AlertBanner,
+  Badge,
+  SkeletonCard,
+  StatusStepper,
+  type BadgeTone,
+} from "@/components/ui/primitives";
 import type { PickupDto, PickupRequestDto } from "@/lib/validation/pickups";
 
 interface MeetingPointDto {
@@ -32,6 +40,31 @@ const PICKUP_STATUS_LABELS: Record<string, string> = {
   cancelled: "Cancelado",
   exception: "Incidencia / Excepción",
 };
+
+const PICKUP_STATUS_TONE: Record<string, BadgeTone> = {
+  scheduled: "info",
+  assigned: "warning",
+  collected: "info",
+  delivered: "success",
+  cancelled: "neutral",
+  exception: "danger",
+};
+
+const PICKUP_STEPS = [
+  { id: "scheduled", label: "Reservado" },
+  { id: "assigned", label: "Asignado" },
+  { id: "collected", label: "Retirado" },
+  { id: "delivered", label: "Recibido" },
+] as const;
+
+function pickupStepIndex(status: string): number {
+  if (status === "scheduled") return 0;
+  if (status === "assigned") return 1;
+  if (status === "collected") return 2;
+  if (status === "delivered") return 3;
+  if (status === "exception") return 2;
+  return 0;
+}
 
 const METHOD_LABELS: Record<string, string> = {
   scale_measured: "Medido con balanza",
@@ -73,6 +106,7 @@ export function PickupsWorkspace() {
   const [meetingPoints, setMeetingPoints] = useState<
     Record<string, MeetingPointDto>
   >({});
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [collectOpenId, setCollectOpenId] = useState<string | null>(null);
   const [collectKg, setCollectKg] = useState("");
   const [collectMethod, setCollectMethod] = useState<
@@ -327,17 +361,33 @@ export function PickupsWorkspace() {
     }
   };
 
+  const handleCopyAddress = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => {
+        setCopiedKey((current) => (current === key ? null : current));
+      }, 2000);
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "No se pudo copiar al portapapeles en este navegador.",
+      });
+    }
+  };
+
   if (loading) {
     return (
-      <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 text-sm text-[var(--color-ink-muted)]">
-        Cargando solicitudes y retiros operativos...
-      </section>
+      <div className="space-y-4">
+        <SkeletonCard />
+        <SkeletonCard />
+      </div>
     );
   }
 
   if (unauthenticated) {
     return (
-      <section className="space-y-4 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 sm:p-6">
+      <section className="card-surface space-y-4 rounded-2xl p-5 sm:p-6">
         <h2 className="text-lg font-bold">Iniciá sesión para gestionar retiros</h2>
         <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
           Los vecinos, cooperativas verificadas y operadores de composteras siguen acá sus
@@ -347,13 +397,13 @@ export function PickupsWorkspace() {
         <div className="flex flex-wrap gap-3">
           <Link
             href="/ingresar"
-            className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-white"
+            className="inline-flex min-h-11 items-center rounded-xl bg-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-compost-hover)]"
           >
             Ingresar
           </Link>
           <Link
             href="/mapa"
-            className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-[var(--color-compost)]"
+            className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] px-4 py-2 text-sm font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
           >
             Explorar mapa
           </Link>
@@ -367,20 +417,13 @@ export function PickupsWorkspace() {
   return (
     <div className="space-y-6">
       {feedback ? (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={`rounded-2xl border p-4 text-sm ${
-            feedback.type === "error"
-              ? "border-rose-200 bg-[var(--color-terracotta-soft)] text-[var(--color-terracotta)]"
-              : "border-[var(--color-sage-border)] bg-[var(--color-sage-soft)] text-[var(--color-compost)]"
-          }`}
-        >
+        <AlertBanner tone={feedback.type === "error" ? "danger" : "success"}>
           {feedback.text}
-        </div>
+        </AlertBanner>
       ) : null}
 
       {pendingRequests.length > 0 ? (
-        <section className="space-y-3 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5">
+        <section className="card-surface space-y-3 rounded-2xl p-5">
           <h2 className="text-base font-bold">
             Solicitudes pendientes de aceptación ({pendingRequests.length})
           </h2>
@@ -394,11 +437,11 @@ export function PickupsWorkspace() {
                   <p className="text-sm font-bold">
                     {req.listingTitle ?? "Publicación orgánica"}
                   </p>
-                  <span className="rounded-full bg-[var(--color-warning-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-warning-ink)]">
+                  <Badge tone="warning" className="tabular-nums">
                     Pendiente · {req.requestedKg ?? "—"} kg
-                  </span>
+                  </Badge>
                 </div>
-                <p className="text-xs text-[var(--color-ink-muted)]">
+                <p className="text-xs tabular-nums text-[var(--color-ink-muted)]">
                   Destino: {req.siteName ?? "Retiro seco"} · Vence{" "}
                   {formatBuenosAires(req.expiresAt)}
                 </p>
@@ -406,7 +449,7 @@ export function PickupsWorkspace() {
                   type="button"
                   disabled={busyId === req.id}
                   onClick={() => void handleAcceptRequest(req.id)}
-                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--color-compost)] px-4 text-sm font-semibold text-white sm:w-auto disabled:opacity-50"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--color-compost)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-compost-hover)] sm:w-auto disabled:opacity-50"
                 >
                   {busyId === req.id
                     ? "Confirmando..."
@@ -418,7 +461,7 @@ export function PickupsWorkspace() {
         </section>
       ) : null}
 
-      <section className="space-y-4 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5">
+      <section className="card-surface space-y-4 rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold">
             Retiros operativos ({pickups.length})
@@ -426,14 +469,14 @@ export function PickupsWorkspace() {
           <div className="flex flex-wrap gap-2">
             <Link
               href="/impacto"
-              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-compost)] px-3 text-xs font-semibold text-[var(--color-compost)]"
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-compost)] bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
             >
               Ver trazabilidad e impacto
             </Link>
             <button
               type="button"
               onClick={() => loadData()}
-              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] px-3 text-xs font-semibold"
+              className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-3 text-xs font-semibold hover:bg-[var(--color-surface-soft)]"
             >
               Actualizar
             </button>
@@ -441,11 +484,11 @@ export function PickupsWorkspace() {
         </div>
 
         {pickups.length === 0 ? (
-          <div className="space-y-3 text-sm text-[var(--color-ink-muted)]">
+          <div className="rounded-xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-canvas)] p-5 space-y-3 text-sm text-[var(--color-ink-muted)]">
             <p>Todavía no tenés retiros asignados ni reservas activas.</p>
             <Link
               href="/mapa"
-              className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] px-4 text-sm font-semibold text-[var(--color-compost)]"
+              className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-compost)] bg-[var(--color-surface)] px-4 text-sm font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
             >
               Ir al mapa y listado
             </Link>
@@ -464,32 +507,45 @@ export function PickupsWorkspace() {
               return (
                 <li
                   key={pickup.id}
-                  className="space-y-3 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-4"
+                  className="space-y-3.5 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-4 sm:p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[var(--color-ink)]">
+                    <h3 className="text-sm font-bold text-[var(--color-ink)] sm:text-base">
                       {pickup.listingTitle ?? "Retiro coordinado"}
                     </h3>
-                    <span className="rounded-full bg-[var(--color-sage-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-compost)]">
+                    <Badge tone={PICKUP_STATUS_TONE[pickup.status] ?? "neutral"}>
                       {PICKUP_STATUS_LABELS[pickup.status] ?? pickup.status}
-                    </span>
+                    </Badge>
                   </div>
 
-                  <div className="grid gap-1 text-xs text-[var(--color-ink-muted)] sm:grid-cols-2">
+                  <StatusStepper
+                    steps={PICKUP_STEPS}
+                    currentIndex={pickupStepIndex(pickup.status)}
+                    isException={pickup.status === "exception"}
+                    isCancelled={pickup.status === "cancelled"}
+                  />
+
+                  <div className="grid gap-1.5 text-xs tabular-nums text-[var(--color-ink-muted)] sm:grid-cols-2">
                     <p>
-                      Ventana: {formatBuenosAires(pickup.scheduledFrom)} →{" "}
+                      <strong className="text-[var(--color-ink)]">Ventana:</strong>{" "}
+                      {formatBuenosAires(pickup.scheduledFrom)} →{" "}
                       {formatBuenosAires(pickup.scheduledTo)}
                     </p>
                     <p>
-                      Destino: {pickup.siteName ?? "Retiro seco"} · Cupo
-                      reservado: {pickup.reservedKg ?? "—"} kg
+                      <strong className="text-[var(--color-ink)]">Destino:</strong>{" "}
+                      {pickup.siteName ?? "Retiro seco"} · Cupo reservado:{" "}
+                      {pickup.reservedKg ?? "—"} kg
                     </p>
                     <p>
-                      Peso estimado publicación:{" "}
+                      <strong className="text-[var(--color-ink)]">
+                        Estimado publicación:
+                      </strong>{" "}
                       {pickup.estimatedListingKg ?? "—"} kg
                     </p>
                     <p>
-                      Peso retirado:{" "}
+                      <strong className="text-[var(--color-ink)]">
+                        Peso retirado:
+                      </strong>{" "}
                       {pickup.collectedKg !== null
                         ? `${pickup.collectedKg} kg (${
                             METHOD_LABELS[pickup.measurementMethod ?? ""] ??
@@ -500,26 +556,81 @@ export function PickupsWorkspace() {
                   </div>
 
                   {mp ? (
-                    <div className="space-y-1.5 rounded-xl border border-[var(--color-sage-border)] bg-[var(--color-surface)] p-3 text-xs">
-                      <p className="font-semibold text-[var(--color-compost)]">
+                    <div className="space-y-2.5 rounded-xl border border-[var(--color-sage-border)] bg-[var(--color-surface)] p-3.5 text-xs">
+                      <p className="inline-flex items-center gap-1.5 font-bold text-[var(--color-compost)]">
+                        <MapPinIcon className="h-4 w-4" />
                         Punto de encuentro (acceso temporal operativo)
                       </p>
                       {mp.origin ? (
-                        <p>
-                          <strong>Origen:</strong> {mp.origin.address}
-                          {mp.origin.pickupNotes
-                            ? ` · ${mp.origin.pickupNotes}`
-                            : ""}
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--color-canvas)] p-2.5">
+                          <p className="min-w-0 flex-1">
+                            <strong>Origen:</strong> {mp.origin.address}
+                            {mp.origin.pickupNotes
+                              ? ` · ${mp.origin.pickupNotes}`
+                              : ""}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopyAddress(
+                                  `${pickup.id}-origin`,
+                                  mp.origin!.address
+                                )
+                              }
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-2.5 text-[11px] font-semibold hover:bg-[var(--color-surface-soft)]"
+                            >
+                              <CopyIcon className="h-3.5 w-3.5" />
+                              {copiedKey === `${pickup.id}-origin`
+                                ? "Copiada"
+                                : "Copiar"}
+                            </button>
+                            <a
+                              href={`https://www.openstreetmap.org/?mlat=${mp.origin.lat}&mlon=${mp.origin.lon}#map=17/${mp.origin.lat}/${mp.origin.lon}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-9 items-center rounded-lg border border-[var(--color-compost)] px-2.5 text-[11px] font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
+                            >
+                              Abrir mapa
+                            </a>
+                          </div>
+                        </div>
                       ) : null}
                       {mp.destinationSite ? (
-                        <p>
-                          <strong>Compostera:</strong>{" "}
-                          {mp.destinationSite.address}
-                          {mp.destinationSite.accessInstructions
-                            ? ` · ${mp.destinationSite.accessInstructions}`
-                            : ""}
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--color-canvas)] p-2.5">
+                          <p className="min-w-0 flex-1">
+                            <strong>Compostera:</strong>{" "}
+                            {mp.destinationSite.address}
+                            {mp.destinationSite.accessInstructions
+                              ? ` · ${mp.destinationSite.accessInstructions}`
+                              : ""}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopyAddress(
+                                  `${pickup.id}-dest`,
+                                  mp.destinationSite!.address
+                                )
+                              }
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-2.5 text-[11px] font-semibold hover:bg-[var(--color-surface-soft)]"
+                            >
+                              <CopyIcon className="h-3.5 w-3.5" />
+                              {copiedKey === `${pickup.id}-dest`
+                                ? "Copiada"
+                                : "Copiar"}
+                            </button>
+                            <a
+                              href={`https://www.openstreetmap.org/?mlat=${mp.destinationSite.lat}&mlon=${mp.destinationSite.lon}#map=17/${mp.destinationSite.lat}/${mp.destinationSite.lon}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-9 items-center rounded-lg border border-[var(--color-compost)] px-2.5 text-[11px] font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)]"
+                            >
+                              Abrir mapa
+                            </a>
+                          </div>
+                        </div>
                       ) : null}
                     </div>
                   ) : null}

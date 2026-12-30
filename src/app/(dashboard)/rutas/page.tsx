@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionSubNav } from "@/components/ui/primitives";
 import { RoutesWorkspace } from "@/features/routes/routes-workspace";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function RoutesPage() {
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="space-y-4">
         <div className="space-y-2">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Rutas y recurrencias cooperativas
@@ -22,12 +22,15 @@ export default function RoutesPage() {
             recuperador asignado.
           </p>
         </div>
-        <Link
-          href="/mis-retiros"
-          className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-4 py-2 text-sm font-semibold hover:bg-[var(--color-surface-muted)]"
-        >
-          Volver a Mis retiros
-        </Link>
+
+        <SectionSubNav
+          label="Secciones operativas de retiros"
+          items={[
+            { href: "/mis-retiros", label: "Mis retiros", active: false },
+            { href: "/rutas", label: "Rutas y recurrencias", active: true },
+            { href: "/impacto", label: "Trazabilidad e impacto", active: false },
+          ]}
+        />
       </header>
 
       <RoutesWorkspace />

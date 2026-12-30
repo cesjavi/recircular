@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionSubNav } from "@/components/ui/primitives";
 import { CompostBatchesWorkspace } from "@/features/compost/batches-workspace";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function CompostBatchesPage() {
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="space-y-4">
         <div className="space-y-2">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Lotes de compost y balance de masa
@@ -22,12 +22,14 @@ export default function CompostBatchesPage() {
             orgánicos ingresados de los kg de compost producido.
           </p>
         </div>
-        <Link
-          href="/composteras"
-          className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-4 py-2 text-sm font-semibold hover:bg-[var(--color-surface-muted)]"
-        >
-          Ver composteras
-        </Link>
+
+        <SectionSubNav
+          label="Secciones de compostaje"
+          items={[
+            { href: "/composteras", label: "Composteras y cobertura", active: false },
+            { href: "/lotes", label: "Lotes y balance de masa", active: true },
+          ]}
+        />
       </header>
 
       <CompostBatchesWorkspace />

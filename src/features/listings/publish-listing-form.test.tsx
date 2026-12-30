@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublishListingForm } from "./publish-listing-form";
 
@@ -20,7 +20,10 @@ function submit() {
 }
 
 describe("PublishListingForm: punto de entrega", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it("no envía la publicación si no se marcó un punto", () => {
     const fetchMock = vi.fn();

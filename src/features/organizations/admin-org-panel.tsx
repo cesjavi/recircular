@@ -1,7 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AlertBanner, Badge } from "@/components/ui/primitives";
+import {
+  ORG_TYPE_ES,
+  VERIFICATION_STATUS_META,
+} from "@/components/ui/stream-styles";
 import type { OrganizationPublicDto } from "@/lib/validation/auth-orgs";
 
 interface AdminOrgPanelProps {
@@ -66,31 +72,39 @@ export function AdminOrgPanel({
 
   return (
     <div className="space-y-4">
-      {feedback ? (
-        <p
-          role="status"
-          className="rounded-xl border border-[var(--color-sage-border)] bg-[var(--color-sage-soft)] p-3 text-sm font-medium text-[var(--color-compost)]"
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Link
+          href="/admin/moderacion"
+          className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-3.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
         >
-          {feedback}
-        </p>
-      ) : null}
+          Ir a moderación de reportes →
+        </Link>
+      </div>
+
+      {feedback ? <AlertBanner tone="success">{feedback}</AlertBanner> : null}
 
       <ul className="space-y-3">
-        {organizations.map((org) => (
-          <li
-            key={org.id}
-            className="space-y-3 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-bold text-[var(--color-ink)]">
-                  {org.name}
-                </h2>
-                <p className="text-xs text-[var(--color-ink-muted)]">
-                  Tipo: {org.type} · Estado actual: <strong>{org.verificationStatus}</strong>
-                </p>
+        {organizations.map((org) => {
+          const statusMeta = VERIFICATION_STATUS_META[org.verificationStatus] ?? {
+            label: org.verificationStatus,
+            tone: "neutral" as const,
+          };
+          return (
+            <li
+              key={org.id}
+              className="card-surface space-y-3 rounded-2xl p-4 sm:p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-[var(--color-ink)]">
+                    {org.name}
+                  </h2>
+                  <p className="text-xs text-[var(--color-ink-muted)]">
+                    {ORG_TYPE_ES[org.type] ?? org.type}
+                  </p>
+                </div>
+                <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
               </div>
-            </div>
 
             {canVerify ? (
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -130,7 +144,8 @@ export function AdminOrgPanel({
               </p>
             )}
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
   );

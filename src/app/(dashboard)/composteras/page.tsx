@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionSubNav } from "@/components/ui/primitives";
 import { CompostSitesWorkspace } from "@/features/compost/compost-sites-workspace";
 import { getRequestAuthContext } from "@/lib/http/auth";
 import {
@@ -33,7 +33,7 @@ export default async function CompostSitesPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="space-y-4">
         <div className="space-y-2">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Composteras y red de cooperativas
@@ -43,12 +43,14 @@ export default async function CompostSitesPage() {
             en CABA.
           </p>
         </div>
-        <Link
-          href="/lotes"
-          className="inline-flex min-h-11 items-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-4 py-2 text-sm font-semibold hover:bg-[var(--color-surface-muted)]"
-        >
-          Lotes y balance de masa
-        </Link>
+
+        <SectionSubNav
+          label="Secciones de compostaje"
+          items={[
+            { href: "/composteras", label: "Composteras y cobertura", active: true },
+            { href: "/lotes", label: "Lotes y balance de masa", active: false },
+          ]}
+        />
       </header>
 
       <CompostSitesWorkspace

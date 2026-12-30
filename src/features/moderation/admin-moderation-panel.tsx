@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 export interface AdminReportRowDto {
@@ -97,6 +98,15 @@ export function AdminModerationPanel({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Link
+          href="/admin/organizaciones"
+          className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-3.5 text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)]"
+        >
+          ← Volver a verificación de organizaciones
+        </Link>
+      </div>
+
       <section className="grid gap-3 sm:grid-cols-3">
         <article className="rounded-2xl border border-amber-200 bg-[var(--color-warning-soft)] p-4">
           <p className="text-xs font-medium text-[var(--color-warning-ink)]">

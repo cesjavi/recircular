@@ -99,7 +99,7 @@ export function AiTriagePanel({
   return (
     <section
       aria-labelledby="ai-triage-heading"
-      className="rounded-xl border border-dashed border-[var(--color-border-subtle)] bg-[var(--color-surface-muted)] p-4 space-y-3"
+      className="space-y-3 rounded-xl border border-dashed border-[var(--color-border-strong)] bg-[var(--color-surface-soft)] p-4"
     >
       <div>
         <h3 id="ai-triage-heading" className="text-sm font-bold">
@@ -130,7 +130,7 @@ export function AiTriagePanel({
           type="button"
           disabled={busy}
           onClick={handleRequestAssist}
-          className="min-h-10 rounded-lg border border-[var(--color-compost)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--color-compost)] hover:bg-emerald-50 disabled:opacity-60"
+          className="min-h-10 rounded-lg border border-[var(--color-compost)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--color-compost)] hover:bg-[var(--color-sage-soft)] disabled:opacity-60"
         >
           {busy ? "Consultando sugerencia…" : "Pedir sugerencia asistida (opcional)"}
         </button>
@@ -153,7 +153,7 @@ export function AiTriagePanel({
               {UNCERTAINTY_LABELS[result.uncertaintyLevel]}
             </span>
             {result.confidence !== null ? (
-              <span className="rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5">
+              <span className="rounded-full bg-[var(--color-surface-soft)] px-2 py-0.5 tabular-nums">
                 Confianza estimada: {Math.round(result.confidence * 100)}%
               </span>
             ) : null}
