@@ -137,7 +137,7 @@ export function CompostSitesWorkspace({
                     </p>
                   ) : null}
                   <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
-                    Ubicación pública aproximada (grilla 500 m) · Zona horaria: {site.timezone}
+                    Ubicación pública aproximada (500 m)
                   </p>
                 </li>
               );
@@ -150,8 +150,7 @@ export function CompostSitesWorkspace({
         <section className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5">
           <h2 className="text-base font-bold">Registrar compostera / sitio receptor</h2>
           <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-            Nace en estado <strong>pendiente</strong>; la dirección exacta queda resguardada bajo
-            RLS.
+            Nace en estado <strong>pendiente</strong>; la dirección exacta queda privada.
           </p>
           <form onSubmit={handleCreateSite} className="mt-4 grid gap-3 sm:grid-cols-2">
             <select
@@ -162,7 +161,10 @@ export function CompostSitesWorkspace({
             >
               {operatorOrgs.map((org) => (
                 <option key={org.organizationId} value={org.organizationId}>
-                  {org.organizationName} ({org.verificationStatus})
+                  {org.organizationName} (
+                  {VERIFICATION_STATUS_META[org.verificationStatus]?.label ??
+                    org.verificationStatus}
+                  )
                 </option>
               ))}
             </select>

@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { STREAM_ICON_PATHS, StreamIcon } from "@/components/icons";
 import { CABA_BARRIO_POLYGONS } from "@/lib/geo/caba-barrios";
 import type { LatLon } from "@/lib/geo/public-grid";
@@ -17,6 +17,8 @@ interface MapLibreCanvasProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   styleUrl?: string;
+  /** Contenido superpuesto al pie del mapa (p. ej. la publicación elegida). */
+  overlay?: ReactNode;
 }
 
 export const DEFAULT_OPENFREEMAP_STYLE_URL =
@@ -185,6 +187,7 @@ export function MapLibreCanvas({
   selectedId,
   onSelect,
   styleUrl,
+  overlay,
 }: MapLibreCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -311,6 +314,8 @@ export function MapLibreCanvas({
           filter: ["has", "point_count"],
           layout: {
             "text-field": ["get", "point_count_abbreviated"],
+            // Fuente disponible en el servidor de glifos de OpenFreeMap.
+            "text-font": ["Noto Sans Regular"],
             "text-size": 12,
           },
           paint: {
@@ -431,15 +436,14 @@ export function MapLibreCanvas({
           new maplibregl.NavigationControl({ showCompass: false }),
           "top-right"
         );
-        map.addControl(
-          new maplibregl.AttributionControl({
-            compact: true,
-            customAttribution: styleUrl
-              ? "MapLibre GL JS · Proveedor configurado · Grilla pública 500 m"
-              : "MapLibre GL JS · OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors · Grilla 500 m",
-          }),
-          "bottom-right"
-        );
+        // Con OpenFreeMap la atribución va una sola vez, debajo del mapa. Un
+        // proveedor configurado conserva además la suya dentro del mapa.
+        if (styleUrl) {
+          map.addControl(
+            new maplibregl.AttributionControl({ compact: true }),
+            "bottom-right"
+          );
+        }
 
         map.on("style.load", () => {
           attachOverlayLayers(map);
@@ -519,11 +523,16 @@ export function MapLibreCanvas({
 
   return (
     <div className="space-y-2">
-      <div
-        ref={containerRef}
-        aria-label="Mapa interactivo con ubicaciones aproximadas en grilla de 500 metros"
-        className="h-80 w-full overflow-hidden rounded-xl border border-[var(--color-sage-border)] sm:h-96"
-      />
+      <div className="relative">
+        <div
+          ref={containerRef}
+          aria-label="Mapa interactivo con ubicaciones aproximadas en grilla de 500 metros"
+          className="h-80 w-full overflow-hidden rounded-xl border border-[var(--color-sage-border)] sm:h-96"
+        />
+        {overlay ? (
+          <div className="absolute inset-x-2 bottom-2 z-10 sm:right-auto sm:w-80">{overlay}</div>
+        ) : null}
+      </div>
       <ul aria-label="Referencias del mapa" className="flex flex-wrap gap-3 text-xs">
         {(["organic", "dry", "reuse"] as const).map((stream) => (
           <li key={stream} className="inline-flex items-center gap-1.5">
@@ -537,14 +546,23 @@ export function MapLibreCanvas({
           </li>
         ))}
       </ul>
-      <p className="text-xs text-[var(--color-ink-muted)]">
+      <p className="text-[11px] leading-relaxed text-[var(--color-ink-muted)]">
+        El círculo marca el radio de búsqueda; las ubicaciones son aproximadas (500 m).
+        <br />
         Atribución: MapLibre GL JS ·{" "}
-        {usingFallback
-          ? "Lienzo local de barrios de CABA (sin conexión al servidor de mapas)."
-          : styleUrl
-            ? "Estilo de proveedor autorizado configurado."
-            : "OpenFreeMap · © OpenMapTiles · Datos © OpenStreetMap contributors."}{" "}
-        Zona verde: radio aproximado de búsqueda. Marcadores agrupados sobre grilla pública de 500 m.
+        {usingFallback ? (
+          "Plano local de barrios de CABA (sin conexión al servidor de mapas)."
+        ) : styleUrl ? (
+          "Proveedor de mapas configurado."
+        ) : (
+          <>
+            <a href="https://openfreemap.org" className="underline">OpenFreeMap</a> ·{" "}
+            <a href="https://openmaptiles.org" className="underline">© OpenMapTiles</a> ·{" "}
+            <a href="https://www.openstreetmap.org/copyright" className="underline">
+              © OpenStreetMap
+            </a>
+          </>
+        )}
       </p>
     </div>
   );

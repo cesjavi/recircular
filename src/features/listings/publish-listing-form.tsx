@@ -85,6 +85,9 @@ export function PublishListingForm({
   const [createdDraft, setCreatedDraft] = useState<ListingPublicDto | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  // En pantallas chicas se muestra un bloque por vez.
+  const [step, setStep] = useState(1);
+  const onStep = (n: number) => (step === n ? "" : "max-sm:hidden");
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
 
   const selectedLocation =
@@ -221,36 +224,85 @@ export function PublishListingForm({
 
   const streamVisual = STREAM_VISUALS[stream];
 
+  const goToStep = (next: number) => {
+    setStep(next);
+    window.scrollTo?.({ top: 0 });
+  };
+
+  // Un campo inválido en un bloque oculto no puede mostrar su aviso: se abre.
+  const handleInvalid = (event: FormEvent<HTMLFormElement>) => {
+    const field = event.target as HTMLInputElement;
+    const first = event.currentTarget.querySelector(
+      "input:invalid, select:invalid, textarea:invalid"
+    );
+    const block = field.closest<HTMLElement>("[data-step]");
+    if (field !== first || !block || block.offsetParent !== null) return;
+    setStep(Number(block.dataset.step));
+    requestAnimationFrame(() => field.reportValidity());
+  };
+
+  const nextButton = (next: number) => (
+    <button
+      type="button"
+      onClick={(event) => {
+        const fields = event.currentTarget
+          .closest("[data-step]")
+          ?.querySelectorAll<HTMLInputElement>("input, select, textarea");
+        if (Array.from(fields ?? []).every((f) => f.reportValidity())) {
+          goToStep(next);
+        }
+      }}
+      className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[var(--color-compost)] px-5 text-sm font-semibold text-white sm:hidden"
+    >
+      Siguiente
+    </button>
+  );
+  const backButton = (previous: number) => (
+    <button
+      type="button"
+      onClick={() => goToStep(previous)}
+      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--color-border-subtle)] px-4 text-sm font-semibold sm:hidden"
+    >
+      Atrás
+    </button>
+  );
+
   return (
     <div className="space-y-6">
       {/* Indicador de avance visual en 3 bloques */}
       <ol
         aria-label="Pasos del formulario de publicación"
-        className="grid gap-2 sm:grid-cols-3"
+        className="grid grid-cols-3 gap-2"
       >
         {[
-          { num: "1", label: "Material y separación", done: step1Complete },
-          { num: "2", label: "Peso y ventana horaria", done: step2Complete },
-          { num: "3", label: "Ubicación y privacidad", done: step3Complete },
-        ].map((step) => (
-          <li
-            key={step.num}
-            className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
-              step.done
+          { num: 1, label: "Material", done: step1Complete },
+          { num: 2, label: "Peso y horario", done: step2Complete },
+          { num: 3, label: "Ubicación", done: step3Complete },
+        ].map((item) => (
+          <li key={item.num}>
+          <button
+            type="button"
+            aria-current={step === item.num ? "step" : undefined}
+            onClick={() => goToStep(item.num)}
+            className={`flex min-h-11 w-full flex-col items-center gap-1 rounded-xl border px-2 py-2 text-center text-[11px] font-semibold sm:flex-row sm:gap-2.5 sm:px-3.5 sm:text-left sm:text-xs ${
+              step === item.num ? "max-sm:ring-2 max-sm:ring-[var(--color-compost)]" : ""
+            } ${
+              item.done
                 ? "border-[var(--color-sage-border)] bg-[var(--color-sage-soft)] text-[var(--color-compost)]"
                 : "border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-ink-muted)]"
             }`}
           >
             <span
               className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                step.done
+                item.done
                   ? "bg-[var(--color-compost)] text-white"
                   : "bg-[var(--color-surface-soft)] text-[var(--color-ink)]"
               }`}
             >
-              {step.done ? "✓" : step.num}
+              {item.done ? "✓" : item.num}
             </span>
-            <span>{step.label}</span>
+            <span>{item.label}</span>
+          </button>
           </li>
         ))}
       </ol>
@@ -258,7 +310,7 @@ export function PublishListingForm({
       <div
         role="tablist"
         aria-label="Seleccionar corriente de material"
-        className="grid gap-2.5 sm:grid-cols-3"
+        className={`grid gap-2.5 sm:grid-cols-3 ${onStep(1)}`}
       >
         {(["organic", "dry", "reuse"] as const).map((item) => {
           const selected = stream === item;
@@ -283,7 +335,7 @@ export function PublishListingForm({
       </div>
 
       <p
-        className={`rounded-2xl border p-3.5 text-xs leading-relaxed ${streamVisual.calloutClass}`}
+        className={`rounded-2xl border p-3.5 text-xs leading-relaxed ${streamVisual.calloutClass} ${onStep(1)}`}
       >
         {stream === "organic"
           ? "Solo orgánicos limpios separados en origen (restos vegetales crudos, borra de café, yerba, hojas secas). Carne, pescado, lácteos, aceites, residuos sanitarios o mezclados quedan excluidos."
@@ -292,9 +344,16 @@ export function PublishListingForm({
             : "Los reportes de objetos en vía pública vencen en un máximo de 72 horas y no garantizan retiro, propiedad ni higiene. Prohibidos materiales peligrosos o con datos personales visibles."}
       </p>
 
-      <form onSubmit={handleCreateDraft} className="space-y-5">
+      <form
+        onSubmit={handleCreateDraft}
+        onInvalidCapture={handleInvalid}
+        className="space-y-5"
+      >
         {/* Bloque 1: Material */}
-        <section className="card-surface space-y-4 rounded-2xl p-5 sm:p-6">
+        <section
+          data-step="1"
+          className={`card-surface space-y-4 rounded-2xl p-5 sm:p-6 ${onStep(1)}`}
+        >
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-sage-soft)] text-xs font-bold text-[var(--color-compost)]">
               1
@@ -393,10 +452,15 @@ export function PublishListingForm({
               setMaterialCode(target.code);
             }}
           />
+
+          <div className="flex gap-3 sm:hidden">{nextButton(2)}</div>
         </section>
 
         {/* Bloque 2: Peso y ventana */}
-        <section className="card-surface space-y-4 rounded-2xl p-5 sm:p-6">
+        <section
+          data-step="2"
+          className={`card-surface space-y-4 rounded-2xl p-5 sm:p-6 ${onStep(2)}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-sage-soft)] text-xs font-bold text-[var(--color-compost)]">
@@ -489,10 +553,18 @@ export function PublishListingForm({
               />
             </div>
           </div>
+
+          <div className="flex gap-3 sm:hidden">
+            {backButton(1)}
+            {nextButton(3)}
+          </div>
         </section>
 
         {/* Bloque 3: Ubicación privada */}
-        <section className="card-surface space-y-4 rounded-2xl p-5 sm:p-6">
+        <section
+          data-step="3"
+          className={`card-surface space-y-4 rounded-2xl p-5 sm:p-6 ${onStep(3)}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-sage-soft)] text-xs font-bold text-[var(--color-compost)]">
@@ -519,7 +591,7 @@ export function PublishListingForm({
             </div>
             <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-3">
               <p className="font-bold text-[var(--color-ink)]">
-                Privado bajo RLS
+                Privado
               </p>
               <p className="mt-0.5 text-[var(--color-ink-muted)]">
                 Dirección exacta, punto en mapa y notas solo para el retiro asignado.
@@ -672,6 +744,7 @@ export function PublishListingForm({
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
+            {backButton(2)}
             <button
               type="submit"
               disabled={submitting || !isAuthenticated || draftIsCurrent}

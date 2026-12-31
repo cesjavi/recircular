@@ -339,7 +339,7 @@ export function RoutesWorkspace() {
   if (unauthenticated) {
     return (
       <LoginRequired title="Iniciá sesión para gestionar rutas">
-        La coordinación de retiros recurrentes y recorridos cooperativos requiere una cuenta autenticada y permisos verificados por RLS.
+        La coordinación de retiros recurrentes y recorridos cooperativos requiere una cuenta autenticada y permisos verificados.
       </LoginRequired>
     );
   }
@@ -755,7 +755,7 @@ export function RoutesWorkspace() {
                     <dt className="inline font-semibold">Ventana local: </dt>
                     <dd className="inline">
                       {item.windowStartLocal.slice(0, 5)} –{" "}
-                      {item.windowEndLocal.slice(0, 5)} ({item.timezone})
+                      {item.windowEndLocal.slice(0, 5)} (hora local)
                     </dd>
                   </div>
                   <div>

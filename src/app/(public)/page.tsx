@@ -52,7 +52,7 @@ const WORKFLOW_STEPS = [
     step: "02",
     title: "Cooperativa y cupo verificados",
     detail:
-      "El matching cruza material aceptado, cobertura por barrio en CABA y cupo real de compostera.",
+      "El sistema cruza material aceptado, cobertura por barrio en CABA y cupo real de compostera.",
     icon: "shield" as const,
   },
   {
@@ -84,7 +84,7 @@ const QUICK_ROLES = [
     eyebrow: "Cooperativas",
     title: "Recuperadores y recorridos",
     description:
-      "Consultá oportunidades por zona, reservá cupo atómicamente y organizá rutas respetando capacidad.",
+      "Consultá oportunidades por zona, reservá cupo y organizá rutas respetando capacidad.",
     href: "/mapa",
     cta: "Explorar mapa",
   },
@@ -351,7 +351,7 @@ export default function HomePage() {
             </h2>
             <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">
               Las vistas públicas solo muestran ubicaciones aproximadas mediante grilla de 500 m,
-              las fotografías se sanean eliminando metadatos EXIF y ninguna organización no
+              a las fotografías se les quitan los datos ocultos (como la ubicación) y ninguna organización no
               verificada puede aceptar retiros de orgánicos. ReCircular no reemplaza circuitos
               existentes ni estima reducciones de CO₂ sin metodología verificada.
             </p>

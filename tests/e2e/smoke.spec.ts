@@ -118,6 +118,8 @@ test("mapa ofrece alternativa accesible de lista, filtros sin GPS y alternancia 
   const mapBtn = page.getByRole("button", { name: "Mapa" });
 
   await expect(listBtn).toHaveAttribute("aria-pressed", "true");
+  const openFilters = page.getByRole("button", { name: /Cambiar zona/ });
+  if (await openFilters.isVisible()) await openFilters.click();
   await expect(page.getByLabel("Barrio de referencia (CABA)")).toBeVisible();
   await expect(page.getByLabel("Radio máximo")).toBeVisible();
 

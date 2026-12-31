@@ -173,7 +173,7 @@ export function PickupsWorkspace() {
       fallbackError: "No se pudo aceptar la solicitud.",
     });
     if (!ok) return;
-    setFeedback({ type: "ok", text: "Reserva de cupo confirmada atómicamente." });
+    setFeedback({ type: "ok", text: "Reserva de cupo confirmada." });
     loadData();
   };
 

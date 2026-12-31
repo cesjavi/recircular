@@ -21,7 +21,7 @@ import type { LatLon } from "@/lib/geo/public-grid";
 import type { ListingPublicDto } from "@/lib/validation/listings";
 import type { MaterialStream } from "@/types";
 import { MapLibreCanvas } from "./maplibre-canvas";
-import { formatApproxDistance } from "@/lib/format";
+import { formatApproxDistance, formatPickupWindow } from "@/lib/format";
 
 type ViewMode = "list" | "map";
 
@@ -46,6 +46,7 @@ const STREAM_LABELS: Record<MaterialStream | "all", string> = {
 
 export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [presetId, setPresetId] = useState<string>("caballito");
   const [center, setCenter] = useState<LatLon>(DEFAULT_CABA_CENTER);
   const [radiusM, setRadiusM] = useState<number>(3000);
@@ -269,14 +270,9 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
     <div className="space-y-5">
       <div className="card-surface space-y-4 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-0.5">
-            <p className="text-sm font-semibold text-[var(--color-ink)]">
-              Exploración accesible y sin dependencia de GPS
-            </p>
-            <p className="text-xs text-[var(--color-ink-muted)]">
-              Alterná entre lista navegable por teclado y mapa interactivo en vista dividida.
-            </p>
-          </div>
+          <p className="hidden text-sm font-semibold text-[var(--color-ink)] sm:block">
+            Buscá por barrio, sin necesidad de GPS
+          </p>
 
           <div
             role="group"
@@ -362,7 +358,27 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
           </div>
         </div>
 
-        <div className="grid gap-3 border-t border-[var(--color-border-subtle)] pt-3.5 sm:grid-cols-3">
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="map-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] px-3 text-left text-xs font-semibold sm:hidden"
+        >
+          <span>
+            {currentPresetLabel} · {currentRadiusLabel}
+          </span>
+          <span className="text-[var(--color-compost)]">
+            {filtersOpen ? "Ocultar filtros" : "Cambiar zona"}
+          </span>
+        </button>
+
+        <div
+          id="map-filters"
+          className={`gap-3 border-t border-[var(--color-border-subtle)] pt-3.5 sm:grid sm:grid-cols-3 ${
+            filtersOpen ? "grid" : "hidden"
+          }`}
+        >
           <div className="space-y-1">
             <label htmlFor="map-barrio" className="block text-xs font-medium">
               Barrio de referencia (CABA)
@@ -469,20 +485,18 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
                 selectedId={selectedId}
                 onSelect={setSelectedId}
                 styleUrl={mapStyleUrl}
-              />
-
-              {selectedItem ? (
+                overlay={selectedItem ? (
                 <div
-                  className={`rounded-xl border border-[var(--color-sage-border)] bg-[var(--color-canvas)] p-3.5 text-xs ${STREAM_VISUALS[selectedItem.stream].accentBorderClass}`}
+                  className={`rounded-xl border border-[var(--color-sage-border)] bg-[var(--color-surface)] p-3 text-xs shadow-[var(--shadow-elevated)] ${STREAM_VISUALS[selectedItem.stream].accentBorderClass}`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2">
                     <span className="font-bold text-[var(--color-ink)]">
-                      Seleccionado: {selectedItem.title}
+                      {selectedItem.title}
                     </span>
                     <button
                       type="button"
                       onClick={() => setSelectedId(null)}
-                      className="text-[11px] font-semibold text-[var(--color-ink-muted)] underline"
+                      className="min-h-8 px-1 text-[11px] font-semibold text-[var(--color-ink-muted)] underline"
                     >
                       Cerrar
                     </button>
@@ -494,8 +508,15 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
                       : "Sin peso est."}{" "}
                     · {formatApproxDistance(selectedItem.approxDistanceM)}
                   </p>
+                  <p className="tabular-nums text-[var(--color-ink-muted)]">
+                    {formatPickupWindow(
+                      selectedItem.availableFrom,
+                      selectedItem.availableTo
+                    )}
+                  </p>
                 </div>
-              ) : null}
+                ) : null}
+              />
             </div>
           ) : null}
 
@@ -593,7 +614,13 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
                       </div>
 
                       <h3 className="mt-2.5 text-sm font-bold text-[var(--color-ink)]">
-                        {item.title}
+                        <button
+                          type="button"
+                          aria-pressed={isSelected}
+                          className="text-left"
+                        >
+                          {item.title}
+                        </button>
                       </h3>
                       {item.description ? (
                         <p className="mt-1 text-xs leading-relaxed text-[var(--color-ink-muted)]">
@@ -608,7 +635,9 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
                             : "Sin peso estimado"}
                         </span>
                         <span>·</span>
-                        <span>Grilla 500 m</span>
+                        <span>
+                          {formatPickupWindow(item.availableFrom, item.availableTo)}
+                        </span>
                       </div>
 
                       {item.stream === "organic" ? (
@@ -620,7 +649,7 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
                               void handleCheckMatches(item.id);
                             }}
                             aria-expanded={matchOpenId === item.id}
-                            className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-compost)] bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-compost)] transition-colors hover:bg-[var(--color-sage-soft)]"
+                            className="inline-flex min-h-10 items-center text-xs font-semibold text-[var(--color-compost)] underline underline-offset-4 hover:text-[var(--color-compost-hover)]"
                           >
                             {matchLoadingId === item.id
                               ? "Evaluando compatibilidad..."
@@ -707,10 +736,9 @@ export function MapDirectoryShell({ mapStyleUrl }: MapDirectoryShellProps) {
         <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-canvas)] p-3.5 text-xs text-[var(--color-ink-muted)]">
           <ShieldIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-compost)]" />
           <p>
-            Privacidad espacial: el filtrado (<code>ST_DWithin</code>) y el
-            ordenamiento públicos operan exclusivamente sobre la grilla
-            determinista de 500 m, con distancias redondeadas cada 100 m. Nunca
-            se exponen domicilios particulares ni notas de retiro.
+            Tu privacidad: la búsqueda usa solo ubicaciones aproximadas (500 m)
+            y distancias redondeadas. Nunca se muestran domicilios particulares
+            ni notas de retiro.
           </p>
         </div>
       </section>

@@ -87,7 +87,7 @@ export function PhotoUploader({ listingId }: { listingId: string }) {
       <p role="status" className="text-xs text-[var(--color-ink-muted)]">
         {busy
           ? "Subiendo y quitando metadatos..."
-          : `${uploaded} foto(s) subida(s). Se eliminan los metadatos EXIF antes de publicarlas.`}
+          : `${uploaded} foto(s) subida(s). Antes de publicarlas se quitan sus datos ocultos.`}
       </p>
       {error ? <AlertBanner tone="danger">{error}</AlertBanner> : null}
     </div>

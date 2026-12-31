@@ -12,6 +12,7 @@ import type {
 import type { OrganizationMemberRole, OrganizationType } from "@/types";
 import { requestJson } from "@/lib/client/api";
 import { useApiAction } from "@/lib/client/use-api-action";
+import { VERIFICATION_STATUS_META } from "@/components/ui/stream-styles";
 
 interface ProfileWorkspaceProps {
   initialMe: MeDto;
@@ -324,7 +325,10 @@ export function ProfileWorkspace({
                   </p>
                   <p className="text-xs text-[var(--color-ink-muted)]">
                     {ORG_TYPE_LABELS[m.organizationType]} · Rol: {ROLE_LABELS[m.role]} · Estado:{" "}
-                    <strong>{m.verificationStatus}</strong>
+                    <strong>
+                      {VERIFICATION_STATUS_META[m.verificationStatus]?.label ??
+                        m.verificationStatus}
+                    </strong>
                   </p>
                 </div>
                 {m.status === "active" &&

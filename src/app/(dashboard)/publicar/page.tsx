@@ -72,14 +72,14 @@ export default async function PublishPage() {
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
           Creá un borrador y publicalo cuando esté listo. El servidor deriva una ubicación pública
-          en grilla de 500 m y resguarda tu dirección exacta y notas privadas bajo RLS.
+          en grilla de 500 m y mantiene privadas tu dirección exacta y tus notas.
         </p>
       </header>
 
       {!isAuthenticated ? (
         <aside className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-4 text-sm">
           <p className="text-[var(--color-ink-muted)]">
-            Iniciá sesión para guardar borradores, adjuntar fotos sin EXIF y publicar materiales.
+            Iniciá sesión para guardar borradores, adjuntar fotos y publicar materiales.
           </p>
           <Link
             href="/ingresar"

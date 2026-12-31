@@ -32,15 +32,15 @@ const PROJECTED_BARRIOS = CABA_BARRIO_POLYGONS.map((barrio) => {
  * No representa publicaciones ni métricas reales; ilustra la grilla pública de 500 m.
  */
 export function CabaCircuitIllustration() {
-  const [n1x, n1y] = projectPoint([-58.445, -34.618]);
-  const [n2x, n2y] = projectPoint([-58.42, -34.602]);
-  const [n3x, n3y] = projectPoint([-58.46, -34.588]);
+  const [n1x, n1y] = projectPoint([-58.47, -34.625]);
+  const [n2x, n2y] = projectPoint([-58.405, -34.605]);
+  const [n3x, n3y] = projectPoint([-58.45, -34.575]);
 
   return (
     <figure className="rounded-2xl border border-[var(--color-sage-border)] bg-[var(--color-canvas)] p-4">
       <div className="flex items-center justify-between gap-2 pb-2">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-compost)]">
-          Arquitectura territorial · CABA
+          El circuito en CABA
         </span>
         <span className="rounded-full border border-[var(--color-sage-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-ink-muted)]">
           Grilla pública 500 m
@@ -76,14 +76,12 @@ export function CabaCircuitIllustration() {
           <polygon
             key={b.id}
             points={b.points}
+            // Sin bordes: las cajas solapadas se leen como una sola silueta.
             fill={
               b.id === "caballito" || b.id === "almagro" || b.id === "chacarita"
-                ? "#D6E8DC"
-                : "#E5ECE4"
+                ? "#CFE3D6"
+                : "#E0E8DF"
             }
-            fillOpacity="0.88"
-            stroke="#7C9A89"
-            strokeWidth="1"
           />
         ))}
 
@@ -125,22 +123,22 @@ export function CabaCircuitIllustration() {
         </g>
       </svg>
 
-      <figcaption className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
-        <div className="rounded-lg bg-[var(--color-surface)] px-2.5 py-1.5">
+      <figcaption className="mt-3 grid grid-cols-3 gap-1.5 text-[10px] sm:gap-2 sm:text-[11px]">
+        <div className="rounded-lg bg-[var(--color-surface)] px-1.5 py-1.5 sm:px-2.5">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--color-compost)]">
             <span className="h-2 w-2 rounded-full bg-[var(--color-compost)]" />
             Origen
           </span>
           <p className="mt-0.5 text-[var(--color-ink-muted)]">Zona 500 m</p>
         </div>
-        <div className="rounded-lg bg-[var(--color-surface)] px-2.5 py-1.5">
+        <div className="rounded-lg bg-[var(--color-surface)] px-1.5 py-1.5 sm:px-2.5">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--color-dry)]">
             <span className="h-2 w-2 rounded-full bg-[var(--color-dry)]" />
             Cooperativa
           </span>
           <p className="mt-0.5 text-[var(--color-ink-muted)]">Cobertura real</p>
         </div>
-        <div className="rounded-lg bg-[var(--color-surface)] px-2.5 py-1.5">
+        <div className="rounded-lg bg-[var(--color-surface)] px-1.5 py-1.5 sm:px-2.5">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--color-terracotta)]">
             <span className="h-2 w-2 rounded-full bg-[var(--color-terracotta)]" />
             Compostera

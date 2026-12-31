@@ -62,6 +62,14 @@ export function LocationPickerMap({ value, onChange }: LocationPickerMapProps) {
           new maplibregl.NavigationControl({ showCompass: false }),
           "top-right"
         );
+        // La atribución arranca plegada (botón "i") para no tapar el mapa.
+        map.once("load", () => {
+          const credits = containerRef.current?.querySelector(
+            ".maplibregl-ctrl-attrib"
+          );
+          credits?.classList.remove("maplibregl-compact-show");
+          credits?.removeAttribute("open");
+        });
         map.on("error", () => {
           if (!fallbackTriggered && !map.isStyleLoaded()) {
             fallbackTriggered = true;

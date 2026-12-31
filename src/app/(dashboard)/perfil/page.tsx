@@ -76,7 +76,7 @@ export default async function ProfilePage() {
             Perfil y organizaciones
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
-            Tus permisos reales se verifican en servidor y mediante políticas RLS en PostgreSQL.
+            Tus permisos se verifican siempre en el servidor.
           </p>
         </header>
 
@@ -92,8 +92,8 @@ export default async function ProfilePage() {
           Perfil y organizaciones
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
-          La pertenencia a organizaciones y su verificación se controlan siempre en base de datos
-          mediante RLS; ningún usuario puede autoasignarse permisos operativos.
+          La pertenencia a organizaciones y su verificación se controlan siempre en el
+          servidor; ningún usuario puede autoasignarse permisos operativos.
         </p>
       </header>
 

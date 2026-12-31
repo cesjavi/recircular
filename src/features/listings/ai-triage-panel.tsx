@@ -107,7 +107,7 @@ export function AiTriagePanel({
         </h3>
         <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
           Solo sugiere categoría y advierte posibles contaminantes usando texto
-          mínimo o foto saneada sin EXIF. Nunca cambia tu selección ni certifica
+          mínimo o foto sin datos ocultos. Nunca cambia tu selección ni certifica
           materiales automáticamente.
         </p>
       </div>

@@ -65,8 +65,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </Link>
 
-          <div className="hidden items-center gap-1 sm:flex">
-            <nav aria-label="Navegación principal">
+          <div className="flex items-center gap-1">
+            <nav aria-label="Navegación principal" className="hidden sm:block">
               <ul className="flex items-center gap-1">
                 {PRIMARY_NAV_ITEMS.map((item) => {
                   const active = isNavItemActive(pathname, item.href);
@@ -90,19 +90,20 @@ export function AppShell({ children }: { children: ReactNode }) {
               </ul>
             </nav>
 
-            <div ref={opsRef} className="relative ml-1 pl-2 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-px before:bg-[var(--color-border-subtle)]">
+            <div ref={opsRef} className="relative sm:ml-1 sm:pl-2 sm:before:absolute sm:before:left-0 sm:before:top-2 sm:before:bottom-2 sm:before:w-px sm:before:bg-[var(--color-border-subtle)]">
               <button
                 type="button"
                 aria-expanded={opsOpen}
                 aria-haspopup="true"
                 onClick={() => setOpsOpen((open) => !open)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors sm:min-h-10 ${
                   isOpsActive || opsOpen
                     ? "border-[var(--color-sage-border)] bg-[var(--color-sage-soft)] text-[var(--color-compost)]"
-                    : "border-transparent text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                    : "border-[var(--color-border-subtle)] sm:border-transparent text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
                 }`}
               >
-                <span>Red y trazabilidad</span>
+                <span className="sm:hidden">Más</span>
+                <span className="hidden sm:inline">Red y trazabilidad</span>
                 <ChevronDownIcon
                   className={`h-4 w-4 transition-transform ${
                     opsOpen ? "rotate-180" : ""
@@ -141,14 +142,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : null}
             </div>
           </div>
-
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-sage-border)] bg-[var(--color-sage-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-compost)] sm:hidden">
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full bg-[var(--color-compost)]"
-            />
-            Piloto CABA
-          </span>
         </div>
       </header>
 

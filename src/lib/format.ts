@@ -26,3 +26,19 @@ export function formatApproxDistance(meters?: number | null): string {
   if (meters >= 1000) return `~${(meters / 1000).toFixed(1)} km aprox.`;
   return `~${meters} m aprox.`;
 }
+
+/** Ventana de retiro en horario de Buenos Aires, p. ej. "Retiro 30/12, 09:00–13:00". */
+export function formatPickupWindow(from: string, to: string): string {
+  const day: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit" };
+  const time: Intl.DateTimeFormatOptions = {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  };
+  const start = `${formatDateTimeBa(from, day)}, ${formatDateTimeBa(from, time)}`;
+  const sameDay = formatDateTimeBa(from, day) === formatDateTimeBa(to, day);
+  const end = sameDay
+    ? formatDateTimeBa(to, time)
+    : `${formatDateTimeBa(to, day)}, ${formatDateTimeBa(to, time)}`;
+  return `Retiro ${start}–${end}`;
+}
